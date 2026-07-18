@@ -2,114 +2,280 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <title>Return Scan — ทดสอบกล้อง (Phase 1)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Return Scan — สแกนพัสดุตีกลับ</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, 'Segoe UI', Roboto, 'Noto Sans Thai', sans-serif; background: #111; color: #eee; padding: 12px; }
+    body { font-family: -apple-system, 'Segoe UI', Roboto, 'Noto Sans Thai', sans-serif; background: #111; color: #eee; padding: 12px; padding-bottom: 40px; }
     h1 { font-size: 18px; margin-bottom: 8px; }
     .card { background: #1e1e1e; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
-    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
     button { width: 100%; padding: 14px; font-size: 17px; font-weight: bold; border: none; border-radius: 10px; background: #2e7d32; color: #fff; margin-bottom: 8px; }
     button.stop { background: #b71c1c; }
-    button.small { width: auto; padding: 8px 14px; font-size: 14px; font-weight: normal; background: #333; }
-    #lastCode { font-size: 26px; font-weight: bold; color: #4caf50; word-break: break-all; min-height: 34px; }
-    #lastMeta { font-size: 13px; color: #999; }
-    ul#log { list-style: none; font-size: 14px; }
-    ul#log li { padding: 6px 0; border-bottom: 1px solid #333; word-break: break-all; }
-    ul#log li .fmt { color: #888; font-size: 12px; }
-    table { width: 100%; font-size: 13px; border-collapse: collapse; }
-    td { padding: 3px 4px; border-bottom: 1px solid #2a2a2a; vertical-align: top; }
-    td:first-child { color: #aaa; white-space: nowrap; }
-    .ok { color: #4caf50; } .bad { color: #ef5350; }
-    #err { color: #ef5350; font-size: 14px; white-space: pre-wrap; word-break: break-all; }
+    button.small { width: auto; padding: 8px 14px; font-size: 14px; font-weight: normal; background: #333; margin: 0; }
+    select, input { width: 100%; padding: 12px; font-size: 17px; border-radius: 8px; border: 1px solid #444; background: #222; color: #eee; margin-bottom: 10px; }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; }
+    .hdr .who { color: #4caf50; font-weight: bold; }
+    .hdr a { color: #888; font-size: 12px; }
+    .badge { background: #e65100; color: #fff; border-radius: 12px; padding: 2px 10px; font-size: 13px; display: none; }
+    ul#log { list-style: none; font-size: 15px; }
+    ul#log li { padding: 8px 0; border-bottom: 1px solid #333; word-break: break-all; }
+    ul#log li .st { display: block; font-size: 13px; margin-top: 2px; }
+    .st-pending { color: #999; } .st-ok { color: #4caf50; } .st-warn { color: #ffb300; } .st-dup { color: #ff7043; } .st-err { color: #ef5350; }
+    #err, #loginErr { color: #ef5350; font-size: 14px; white-space: pre-wrap; word-break: break-all; margin-bottom: 8px; }
     .muted { color: #777; font-size: 12px; margin-top: 6px; }
+    details { margin-top: 10px; } summary { color: #666; font-size: 12px; }
+    #manualWrap { display: none; margin-top: 8px; }
+    .stat { font-size: 14px; color: #aaa; }
+    .stat b { color: #eee; font-size: 18px; }
   </style>
 </head>
 <body>
-  <h1>📦 Return Scan — ทดสอบกล้อง (Phase 1)</h1>
+  <h1>📦 Return Scan — สแกนพัสดุตีกลับ</h1>
 
-  <div class="card">
-    <button id="btnStart">▶ เริ่มสแกน (กดเพื่อเปิดกล้อง)</button>
-    <button id="btnTorch" class="small" style="display:none">🔦 ไฟฉาย</button>
-    <div id="reader"></div>
-    <div id="err"></div>
-    <div class="muted">เล็งกรอบไปที่ barcode บนป้ายพัสดุตีกลับ — ต้องได้เลขตรงกับที่พิมพ์บนป้าย (เช่น THT...)</div>
+  <!-- ====== LOGIN VIEW ====== -->
+  <div id="viewLogin" style="display:none">
+    <div class="card">
+      <div style="margin-bottom:8px">เลือกชื่อของคุณ แล้วใส่ PIN 4 หลัก (ทำครั้งแรกครั้งเดียว เครื่องจะจำไว้)</div>
+      <select id="selName"><option>กำลังโหลดรายชื่อ…</option></select>
+      <input id="inpPin" type="tel" inputmode="numeric" maxlength="6" placeholder="PIN 4 หลัก">
+      <div id="loginErr"></div>
+      <button id="btnLogin">เข้าใช้งาน</button>
+    </div>
   </div>
 
-  <div class="card">
-    <div style="font-size:13px;color:#aaa">อ่านล่าสุด:</div>
-    <div id="lastCode">—</div>
-    <div id="lastMeta"></div>
+  <!-- ====== SCAN VIEW ====== -->
+  <div id="viewScan" style="display:none">
+    <div class="hdr">
+      <span>👤 <span class="who" id="whoName"></span> <a href="#" id="lnkLogout">(เปลี่ยนผู้ใช้)</a></span>
+      <span class="badge" id="pendingBadge">รอส่ง: 0</span>
+    </div>
+    <div class="card">
+      <button id="btnStart">▶ เริ่มสแกน</button>
+      <div class="row">
+        <button id="btnTorch" class="small" style="display:none">🔦 ไฟฉาย</button>
+        <button id="btnManual" class="small">⌨️ พิมพ์เลขเอง</button>
+      </div>
+      <div id="manualWrap">
+        <input id="inpManual" placeholder="พิมพ์เลขพัสดุ เช่น THT..." autocapitalize="characters">
+        <button id="btnManualOk" class="small">บันทึก</button>
+      </div>
+      <div id="reader"></div>
+      <div id="err"></div>
+    </div>
+    <div class="card">
+      <div class="stat">วันนี้สแกนแล้ว <b id="todayCount">0</b> ชิ้น</div>
+    </div>
+    <div class="card">
+      <div style="font-size:13px;color:#aaa;margin-bottom:4px">รายการล่าสุด</div>
+      <ul id="log"></ul>
+    </div>
   </div>
 
-  <div class="card">
-    <div style="font-size:13px;color:#aaa;margin-bottom:4px">ประวัติ (ล่าสุดอยู่บน): <span id="count">0</span> รายการ</div>
-    <ul id="log"></ul>
-  </div>
-
-  <div class="card">
-    <div style="font-size:13px;color:#aaa;margin-bottom:4px">🔍 ข้อมูลวินิจฉัย (แคปหน้านี้ส่งให้ Mercy ถ้ามีปัญหา)</div>
-    <table id="diag"></table>
-  </div>
+  <details>
+    <summary>ข้อมูลวินิจฉัย (สำหรับแก้ปัญหา)</summary>
+    <div class="card"><table id="diag" style="width:100%;font-size:12px"></table></div>
+  </details>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
-    var scanner = null;
-    var running = false;
-    var audioCtx = null;
-    var lastSeen = {};           // code -> timestamp กันอ่านซ้ำรัวๆ
-    var DEBOUNCE_MS = 3000;
-    var total = 0;
+    // ================== CONFIG ==================
+    var API_URL = 'https://script.google.com/macros/s/AKfycbzeMBiiRKTSOl8g6H6oPhjZlrIwTEwByMrWkZDbuHbSmCnJPoZYnXBB7cG4xP_ABuYS/exec';
+    var DEBOUNCE_MS = 3000;      // กันกล้องอ่านโค้ดเดิมรัวๆ
+    var FLUSH_INTERVAL = 2500;   // ms รอบส่ง outbox
+    var BATCH_MAX = 20;
+    var HISTORY_MAX = 20;
 
-    // ---------- วินิจฉัยสภาพแวดล้อม ----------
-    function diag() {
-      var rows = {
-        'HTTPS': location.protocol === 'https:' ? '✅ ใช่' : '❌ ไม่ใช่ (' + location.protocol + ')',
-        'อยู่ใน iframe': (function(){ try { return window.self !== window.top ? 'ใช่ (Apps Script sandbox)' : 'ไม่'; } catch(e){ return 'ใช่ (cross-origin)'; } })(),
-        'navigator.mediaDevices': (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? '✅ มี' : '❌ ไม่มี — กล้องใช้ไม่ได้',
-        'Native BarcodeDetector': ('BarcodeDetector' in window) ? '✅ มี (decode เร็ว)' : '⚠️ ไม่มี (ใช้ตัว fallback ของ html5-qrcode)',
-        'ไลบรารี html5-qrcode': (typeof Html5Qrcode !== 'undefined') ? '✅ โหลดสำเร็จ' : '❌ โหลดไม่ได้ (CDN ถูกบล็อก?)',
-        'อุปกรณ์': navigator.userAgent
-      };
-      var html = '';
-      for (var k in rows) html += '<tr><td>' + k + '</td><td>' + rows[k] + '</td></tr>';
-      document.getElementById('diag').innerHTML = html;
+    // ================== STATE ==================
+    var identity = null;          // {name, pin}
+    var outbox = [];              // [{scanId, tracking, clientTs, source}]
+    var scanner = null, running = false, audioCtx = null, torchOn = false;
+    var lastSeen = {};
+    var sending = false, failCount = 0, skipTicks = 0;
+
+    function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function todayKey() { return 'rs_count_' + new Date().toISOString().slice(0, 10); }
+
+    // ================== API ==================
+    function api(action, payload) {
+      return fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: action, payload: payload })
+      }).then(function (r) { return r.json(); });
     }
-    diag();
 
-    // ---------- เสียง + สั่น ----------
-    function beep() {
+    // ================== LOGIN ==================
+    function showLogin(msg) {
+      document.getElementById('viewLogin').style.display = 'block';
+      document.getElementById('viewScan').style.display = 'none';
+      if (msg) document.getElementById('loginErr').textContent = msg;
+      api('staffNames', {}).then(function (res) {
+        var sel = document.getElementById('selName');
+        sel.innerHTML = '';
+        (res.names || []).forEach(function (n) {
+          var o = document.createElement('option');
+          o.value = n; o.textContent = n; sel.appendChild(o);
+        });
+        if (!res.names || !res.names.length) {
+          document.getElementById('loginErr').textContent = 'ยังไม่มีรายชื่อพนักงานในระบบ — แจ้งแอดมินเพิ่มชื่อในแท็บ Staff';
+        }
+      }).catch(function () {
+        document.getElementById('loginErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ — เช็คสัญญาณแล้วรีเฟรชหน้า';
+      });
+    }
+
+    document.getElementById('btnLogin').addEventListener('click', function () {
+      var name = document.getElementById('selName').value;
+      var pin = document.getElementById('inpPin').value.trim();
+      if (!name || !pin) { document.getElementById('loginErr').textContent = 'เลือกชื่อและใส่ PIN ก่อน'; return; }
+      document.getElementById('loginErr').textContent = 'กำลังตรวจสอบ…';
+      api('login', { name: name, pin: pin }).then(function (res) {
+        if (res.ok) {
+          identity = { name: name, pin: pin };
+          lsSet('rs_identity', identity);
+          document.getElementById('loginErr').textContent = '';
+          showScan();
+        } else {
+          document.getElementById('loginErr').textContent = res.error || 'เข้าไม่ได้';
+        }
+      }).catch(function () {
+        document.getElementById('loginErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่';
+      });
+    });
+
+    document.getElementById('lnkLogout').addEventListener('click', function (e) {
+      e.preventDefault();
+      stopCam();
+      identity = null;
+      localStorage.removeItem('rs_identity');
+      showLogin();
+    });
+
+    // ================== SCAN VIEW ==================
+    function showScan() {
+      document.getElementById('viewLogin').style.display = 'none';
+      document.getElementById('viewScan').style.display = 'block';
+      document.getElementById('whoName').textContent = identity.name;
+      document.getElementById('todayCount').textContent = lsGet(todayKey(), 0);
+      renderPending();
+    }
+
+    function beep(freq) {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         var o = audioCtx.createOscillator(), g = audioCtx.createGain();
         o.connect(g); g.connect(audioCtx.destination);
-        o.frequency.value = 1200; g.gain.value = 0.3;
+        o.frequency.value = freq || 1200; g.gain.value = 0.3;
         o.start(); o.stop(audioCtx.currentTime + 0.12);
       } catch (e) {}
       if (navigator.vibrate) navigator.vibrate(100);
     }
 
-    // ---------- เมื่ออ่าน barcode ได้ ----------
-    function onScan(text, result) {
-      var now = Date.now();
-      if (lastSeen[text] && now - lastSeen[text] < DEBOUNCE_MS) return;
-      lastSeen[text] = now;
-      beep();
-      var fmt = (result && result.result && result.result.format && result.result.format.formatName) || '?';
-      document.getElementById('lastCode').textContent = text;
-      document.getElementById('lastMeta').textContent = 'รูปแบบ: ' + fmt + ' · ' + new Date().toLocaleTimeString('th-TH');
-      var li = document.createElement('li');
-      li.innerHTML = text + ' <span class="fmt">(' + fmt + ' · ' + new Date().toLocaleTimeString('th-TH') + ')</span>';
-      var log = document.getElementById('log');
-      log.insertBefore(li, log.firstChild);
-      document.getElementById('count').textContent = ++total;
+    function uuid() {
+      return (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+        : Date.now() + '-' + Math.random().toString(36).slice(2, 10);
     }
 
-    // ---------- เริ่ม/หยุดกล้อง ----------
-    function start() {
+    function fmtTime(d) { return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+
+    // เพิ่มสแกนใหม่ (จากกล้องหรือพิมพ์เอง)
+    function addScan(text, source) {
+      var tr = String(text || '').toUpperCase().replace(/\s+/g, '');
+      if (!/^[A-Z0-9-]{8,}$/.test(tr)) {
+        document.getElementById('err').textContent = 'เลขไม่ถูกรูปแบบ: ' + tr;
+        setTimeout(function () { document.getElementById('err').textContent = ''; }, 2500);
+        return;
+      }
+      var now = Date.now();
+      if (lastSeen[tr] && now - lastSeen[tr] < DEBOUNCE_MS) return;
+      lastSeen[tr] = now;
+      beep();
+
+      var item = {
+        scanId: uuid(),
+        tracking: tr,
+        clientTs: new Date().toISOString().replace('T', ' ').slice(0, 19),
+        source: source,
+        platform: 'TIKTOK'
+      };
+      outbox.push(item);
+      lsSet('rs_outbox', outbox);
+      renderPending();
+
+      var cnt = lsGet(todayKey(), 0) + 1;
+      lsSet(todayKey(), cnt);
+      document.getElementById('todayCount').textContent = cnt;
+
+      var li = document.createElement('li');
+      li.id = 'li-' + item.scanId;
+      li.innerHTML = '<b>' + tr + '</b> <span style="color:#666;font-size:12px">' + fmtTime(new Date()) + '</span>' +
+        '<span class="st st-pending">⏳ กำลังส่ง…</span>';
+      var log = document.getElementById('log');
+      log.insertBefore(li, log.firstChild);
+      while (log.children.length > HISTORY_MAX) log.removeChild(log.lastChild);
+    }
+
+    function setStatus(scanId, cls, text) {
+      var li = document.getElementById('li-' + scanId);
+      if (!li) return;
+      var st = li.querySelector('.st');
+      st.className = 'st ' + cls;
+      st.textContent = text;
+    }
+
+    function renderPending() {
+      var b = document.getElementById('pendingBadge');
+      b.textContent = 'รอส่ง: ' + outbox.length;
+      b.style.display = outbox.length ? 'inline-block' : 'none';
+    }
+
+    // ================== FLUSHER (ส่ง outbox → server, ทน offline) ==================
+    function flush() {
+      if (!identity || sending || !outbox.length) return;
+      if (skipTicks > 0) { skipTicks--; return; }
+      sending = true;
+      var batch = outbox.slice(0, BATCH_MAX);
+      api('scanBatch', { name: identity.name, pin: identity.pin, scans: batch })
+        .then(function (res) {
+          sending = false;
+          if (!res.ok) {
+            if (res.authFail) { stopCam(); showLogin(res.error); return; }
+            throw new Error(res.error || 'server error');
+          }
+          failCount = 0;
+          var doneIds = {};
+          (res.results || []).forEach(function (r) {
+            doneIds[r.scanId] = true;
+            if (r.status === 'MATCHED') setStatus(r.scanId, 'st-ok', '✅ อยู่ในรายการ TikTok');
+            else if (r.status === 'NOT_EXPECTED') {
+              if (res.expectedCount > 0) setStatus(r.scanId, 'st-warn', '⚠️ ไม่พบในรายการ TikTok');
+              else setStatus(r.scanId, 'st-ok', '✅ บันทึกแล้ว (ยังไม่มีข้อมูล TikTok ให้เทียบ)');
+            }
+            else if (r.status === 'DUPLICATE') setStatus(r.scanId, 'st-dup', '🔁 สแกนซ้ำ (เคยบันทึกแล้ว)');
+            else if (r.status === 'ACKED') setStatus(r.scanId, 'st-ok', '✅ บันทึกแล้ว');
+            else setStatus(r.scanId, 'st-err', '❌ เลขไม่ถูกต้อง ไม่ได้บันทึก');
+          });
+          outbox = outbox.filter(function (s) { return !doneIds[s.scanId]; });
+          lsSet('rs_outbox', outbox);
+          renderPending();
+        })
+        .catch(function () {
+          sending = false;
+          failCount++;
+          skipTicks = Math.min(Math.pow(2, failCount), 12); // backoff สูงสุด ~30 วิ
+        });
+    }
+    setInterval(flush, FLUSH_INTERVAL);
+    window.addEventListener('online', function () { skipTicks = 0; });
+
+    // ================== CAMERA ==================
+    function startCam() {
       document.getElementById('err').textContent = '';
       if (typeof Html5Qrcode === 'undefined') {
-        document.getElementById('err').textContent = 'โหลดไลบรารีสแกนไม่ได้ — เช็คอินเทอร์เน็ต แล้วรีเฟรชหน้า';
+        document.getElementById('err').textContent = 'โหลดไลบรารีสแกนไม่ได้ — เช็คอินเทอร์เน็ตแล้วรีเฟรช';
         return;
       }
       scanner = new Html5Qrcode('reader', {
@@ -125,50 +291,78 @@
       });
       scanner.start(
         { facingMode: 'environment' },
-        {
-          fps: 10,
-          qrbox: function (vw, vh) { return { width: Math.min(vw * 0.9, 350), height: 150 }; }
-        },
-        onScan,
-        function () {} // อ่านไม่เจอในเฟรมนั้น — เงียบไว้
+        { fps: 10, qrbox: function (vw, vh) { return { width: Math.min(vw * 0.9, 350), height: 150 }; } },
+        function (text) { addScan(text, 'CAMERA'); },
+        function () {}
       ).then(function () {
         running = true;
         var b = document.getElementById('btnStart');
-        b.textContent = '⏹ หยุดสแกน';
-        b.className = 'stop';
+        b.textContent = '⏹ หยุดสแกน'; b.className = 'stop';
         try {
           var caps = scanner.getRunningTrackCapabilities();
           if (caps && caps.torch) document.getElementById('btnTorch').style.display = 'inline-block';
         } catch (e) {}
       }).catch(function (err) {
-        document.getElementById('err').textContent =
-          '❌ เปิดกล้องไม่สำเร็จ:\n' + (err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : err) +
-          '\n\nถ้าขึ้น NotAllowedError = เบราว์เซอร์/iframe บล็อกกล้อง → แคปหน้านี้ส่งให้ Mercy';
+        document.getElementById('err').textContent = '❌ เปิดกล้องไม่สำเร็จ: ' +
+          ((err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : err));
       });
     }
 
-    function stop() {
+    function stopCam() {
       if (scanner && running) {
         scanner.stop().then(function () {
           running = false;
           var b = document.getElementById('btnStart');
-          b.textContent = '▶ เริ่มสแกน (กดเพื่อเปิดกล้อง)';
-          b.className = '';
+          b.textContent = '▶ เริ่มสแกน'; b.className = '';
           document.getElementById('btnTorch').style.display = 'none';
-        });
+        }).catch(function () {});
       }
     }
 
-    document.getElementById('btnStart').addEventListener('click', function () {
-      running ? stop() : start();
-    });
-
-    var torchOn = false;
+    document.getElementById('btnStart').addEventListener('click', function () { running ? stopCam() : startCam(); });
     document.getElementById('btnTorch').addEventListener('click', function () {
       if (!scanner || !running) return;
       torchOn = !torchOn;
       scanner.applyVideoConstraints({ advanced: [{ torch: torchOn }] }).catch(function () {});
     });
+
+    // ================== MANUAL ENTRY ==================
+    document.getElementById('btnManual').addEventListener('click', function () {
+      var w = document.getElementById('manualWrap');
+      w.style.display = w.style.display === 'block' ? 'none' : 'block';
+      if (w.style.display === 'block') document.getElementById('inpManual').focus();
+    });
+    function manualSubmit() {
+      var v = document.getElementById('inpManual').value;
+      if (!v.trim()) return;
+      addScan(v, 'MANUAL');
+      document.getElementById('inpManual').value = '';
+    }
+    document.getElementById('btnManualOk').addEventListener('click', manualSubmit);
+    document.getElementById('inpManual').addEventListener('keydown', function (e) { if (e.key === 'Enter') manualSubmit(); });
+
+    // ================== DIAGNOSTICS ==================
+    (function () {
+      var rows = {
+        'HTTPS': location.protocol === 'https:' ? '✅' : '❌ ' + location.protocol,
+        'iframe': (function () { try { return window.self !== window.top ? 'ใช่' : 'ไม่ (ดี)'; } catch (e) { return 'ใช่'; } })(),
+        'mediaDevices': (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? '✅' : '❌',
+        'BarcodeDetector': ('BarcodeDetector' in window) ? '✅' : '⚠️ fallback',
+        'html5-qrcode': (typeof Html5Qrcode !== 'undefined') ? '✅' : '❌ CDN blocked',
+        'UA': navigator.userAgent
+      };
+      var html = '';
+      for (var k in rows) html += '<tr><td style="color:#aaa;padding:2px 6px 2px 0;white-space:nowrap">' + k + '</td><td style="word-break:break-all">' + rows[k] + '</td></tr>';
+      document.getElementById('diag').innerHTML = html;
+    })();
+
+    // ================== INIT ==================
+    (function () {
+      outbox = lsGet('rs_outbox', []);
+      renderPending();
+      identity = lsGet('rs_identity', null);
+      if (identity && identity.name && identity.pin) showScan(); else showLogin();
+    })();
   </script>
 </body>
 </html>
