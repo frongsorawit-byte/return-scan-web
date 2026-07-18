@@ -29,6 +29,17 @@
     #manualWrap { display: none; margin-top: 8px; }
     .stat { font-size: 14px; color: #aaa; }
     .stat b { color: #eee; font-size: 18px; }
+    .st-watch { color: #ff1744; font-weight: bold; }
+    #watchModal { display: none; position: fixed; inset: 0; background: rgba(140,0,0,.96); z-index: 999;
+      flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
+      animation: wblink .6s step-end infinite alternate; }
+    @keyframes wblink { 50% { background: rgba(90,0,0,.96); } }
+    #watchModal h2 { font-size: 26px; margin-bottom: 12px; }
+    #watchModal .tr { font-size: 22px; font-weight: bold; word-break: break-all; margin-bottom: 8px; }
+    #watchModal .who { font-size: 18px; color: #ffd54f; margin-bottom: 8px; word-break: break-all; }
+    #watchModal .why { font-size: 15px; color: #ffcdd2; margin-bottom: 16px; }
+    #watchModal .act { font-size: 20px; font-weight: bold; background: #fff; color: #b71c1c; border-radius: 10px; padding: 14px; margin-bottom: 20px; }
+    #watchModal button { background: #fff; color: #b71c1c; max-width: 300px; }
   </style>
 </head>
 <body>
@@ -77,6 +88,16 @@
     <summary>ข้อมูลวินิจฉัย (สำหรับแก้ปัญหา)</summary>
     <div class="card"><table id="diag" style="width:100%;font-size:12px"></table></div>
   </details>
+
+  <!-- 🚨 WATCHLIST ALERT -->
+  <div id="watchModal">
+    <h2>🚨 ลูกค้าเฝ้าระวัง!</h2>
+    <div class="tr" id="wmTracking"></div>
+    <div class="who" id="wmBuyer"></div>
+    <div class="why" id="wmReason"></div>
+    <div class="act">📹 แยกพัสดุนี้ออก<br>อัดวิดีโอตอนแกะทุกขั้นตอน</div>
+    <button id="wmOk">รับทราบ — แยกพัสดุแล้ว</button>
+  </div>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
@@ -174,6 +195,41 @@
       if (navigator.vibrate) navigator.vibrate(100);
     }
 
+    // เสียงเตือน watchlist — ไซเรนสั้น 4 จังหวะ + สั่นยาว
+    function alarmBeep() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        var t = audioCtx.currentTime;
+        for (var i = 0; i < 4; i++) {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.connect(g); g.connect(audioCtx.destination);
+          o.frequency.value = (i % 2 === 0) ? 880 : 660;
+          g.gain.setValueAtTime(0.4, t + i * 0.25);
+          o.start(t + i * 0.25); o.stop(t + i * 0.25 + 0.2);
+        }
+      } catch (e) {}
+      if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]);
+    }
+
+    var watchQueue = [];
+    function showWatchAlert(tracking, buyer, reason) {
+      watchQueue.push({ tracking: tracking, buyer: buyer, reason: reason });
+      renderWatchModal();
+    }
+    function renderWatchModal() {
+      if (!watchQueue.length) { document.getElementById('watchModal').style.display = 'none'; return; }
+      var w = watchQueue[0];
+      document.getElementById('wmTracking').textContent = w.tracking;
+      document.getElementById('wmBuyer').textContent = 'ลูกค้า: ' + w.buyer;
+      document.getElementById('wmReason').textContent = w.reason ? 'เหตุผล: ' + w.reason : '';
+      document.getElementById('watchModal').style.display = 'flex';
+      alarmBeep();
+    }
+    document.getElementById('wmOk').addEventListener('click', function () {
+      watchQueue.shift();
+      renderWatchModal();
+    });
+
     function uuid() {
       return (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
         : Date.now() + '-' + Math.random().toString(36).slice(2, 10);
@@ -250,6 +306,14 @@
           var doneIds = {};
           (res.results || []).forEach(function (r) {
             doneIds[r.scanId] = true;
+            if (r.watch) {
+              var trOfScan = '';
+              var liEl = document.getElementById('li-' + r.scanId);
+              if (liEl) { var b = liEl.querySelector('b'); if (b) trOfScan = b.textContent; }
+              setStatus(r.scanId, 'st-watch', '🚨 WATCHLIST — แยกไว้ อัดวิดีโอตอนแกะ');
+              showWatchAlert(trOfScan, r.buyer || '', r.watchReason || '');
+              return;
+            }
             if (r.status === 'MATCHED') setStatus(r.scanId, 'st-ok', '✅ อยู่ในรายการ ' + pf);
             else if (r.status === 'NOT_EXPECTED') {
               if (res.expectedCount > 0) setStatus(r.scanId, 'st-warn', '⚠️ ไม่พบในรายการ ' + pf);
