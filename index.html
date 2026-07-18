@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Return Scan — ทดสอบกล้อง (Phase 1)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, 'Segoe UI', Roboto, 'Noto Sans Thai', sans-serif; background: #111; color: #eee; padding: 12px; }
+    h1 { font-size: 18px; margin-bottom: 8px; }
+    .card { background: #1e1e1e; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
+    button { width: 100%; padding: 14px; font-size: 17px; font-weight: bold; border: none; border-radius: 10px; background: #2e7d32; color: #fff; margin-bottom: 8px; }
+    button.stop { background: #b71c1c; }
+    button.small { width: auto; padding: 8px 14px; font-size: 14px; font-weight: normal; background: #333; }
+    #lastCode { font-size: 26px; font-weight: bold; color: #4caf50; word-break: break-all; min-height: 34px; }
+    #lastMeta { font-size: 13px; color: #999; }
+    ul#log { list-style: none; font-size: 14px; }
+    ul#log li { padding: 6px 0; border-bottom: 1px solid #333; word-break: break-all; }
+    ul#log li .fmt { color: #888; font-size: 12px; }
+    table { width: 100%; font-size: 13px; border-collapse: collapse; }
+    td { padding: 3px 4px; border-bottom: 1px solid #2a2a2a; vertical-align: top; }
+    td:first-child { color: #aaa; white-space: nowrap; }
+    .ok { color: #4caf50; } .bad { color: #ef5350; }
+    #err { color: #ef5350; font-size: 14px; white-space: pre-wrap; word-break: break-all; }
+    .muted { color: #777; font-size: 12px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <h1>📦 Return Scan — ทดสอบกล้อง (Phase 1)</h1>
+
+  <div class="card">
+    <button id="btnStart">▶ เริ่มสแกน (กดเพื่อเปิดกล้อง)</button>
+    <button id="btnTorch" class="small" style="display:none">🔦 ไฟฉาย</button>
+    <div id="reader"></div>
+    <div id="err"></div>
+    <div class="muted">เล็งกรอบไปที่ barcode บนป้ายพัสดุตีกลับ — ต้องได้เลขตรงกับที่พิมพ์บนป้าย (เช่น THT...)</div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:13px;color:#aaa">อ่านล่าสุด:</div>
+    <div id="lastCode">—</div>
+    <div id="lastMeta"></div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:13px;color:#aaa;margin-bottom:4px">ประวัติ (ล่าสุดอยู่บน): <span id="count">0</span> รายการ</div>
+    <ul id="log"></ul>
+  </div>
+
+  <div class="card">
+    <div style="font-size:13px;color:#aaa;margin-bottom:4px">🔍 ข้อมูลวินิจฉัย (แคปหน้านี้ส่งให้ Mercy ถ้ามีปัญหา)</div>
+    <table id="diag"></table>
+  </div>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
+    var scanner = null;
+    var running = false;
+    var audioCtx = null;
+    var lastSeen = {};           // code -> timestamp กันอ่านซ้ำรัวๆ
+    var DEBOUNCE_MS = 3000;
+    var total = 0;
+
+    // ---------- วินิจฉัยสภาพแวดล้อม ----------
+    function diag() {
+      var rows = {
+        'HTTPS': location.protocol === 'https:' ? '✅ ใช่' : '❌ ไม่ใช่ (' + location.protocol + ')',
+        'อยู่ใน iframe': (function(){ try { return window.self !== window.top ? 'ใช่ (Apps Script sandbox)' : 'ไม่'; } catch(e){ return 'ใช่ (cross-origin)'; } })(),
+        'navigator.mediaDevices': (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? '✅ มี' : '❌ ไม่มี — กล้องใช้ไม่ได้',
+        'Native BarcodeDetector': ('BarcodeDetector' in window) ? '✅ มี (decode เร็ว)' : '⚠️ ไม่มี (ใช้ตัว fallback ของ html5-qrcode)',
+        'ไลบรารี html5-qrcode': (typeof Html5Qrcode !== 'undefined') ? '✅ โหลดสำเร็จ' : '❌ โหลดไม่ได้ (CDN ถูกบล็อก?)',
+        'อุปกรณ์': navigator.userAgent
+      };
+      var html = '';
+      for (var k in rows) html += '<tr><td>' + k + '</td><td>' + rows[k] + '</td></tr>';
+      document.getElementById('diag').innerHTML = html;
+    }
+    diag();
+
+    // ---------- เสียง + สั่น ----------
+    function beep() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.frequency.value = 1200; g.gain.value = 0.3;
+        o.start(); o.stop(audioCtx.currentTime + 0.12);
+      } catch (e) {}
+      if (navigator.vibrate) navigator.vibrate(100);
+    }
+
+    // ---------- เมื่ออ่าน barcode ได้ ----------
+    function onScan(text, result) {
+      var now = Date.now();
+      if (lastSeen[text] && now - lastSeen[text] < DEBOUNCE_MS) return;
+      lastSeen[text] = now;
+      beep();
+      var fmt = (result && result.result && result.result.format && result.result.format.formatName) || '?';
+      document.getElementById('lastCode').textContent = text;
+      document.getElementById('lastMeta').textContent = 'รูปแบบ: ' + fmt + ' · ' + new Date().toLocaleTimeString('th-TH');
+      var li = document.createElement('li');
+      li.innerHTML = text + ' <span class="fmt">(' + fmt + ' · ' + new Date().toLocaleTimeString('th-TH') + ')</span>';
+      var log = document.getElementById('log');
+      log.insertBefore(li, log.firstChild);
+      document.getElementById('count').textContent = ++total;
+    }
+
+    // ---------- เริ่ม/หยุดกล้อง ----------
+    function start() {
+      document.getElementById('err').textContent = '';
+      if (typeof Html5Qrcode === 'undefined') {
+        document.getElementById('err').textContent = 'โหลดไลบรารีสแกนไม่ได้ — เช็คอินเทอร์เน็ต แล้วรีเฟรชหน้า';
+        return;
+      }
+      scanner = new Html5Qrcode('reader', {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.QR_CODE
+        ],
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false
+      });
+      scanner.start(
+        { facingMode: 'environment' },
+        {
+          fps: 10,
+          qrbox: function (vw, vh) { return { width: Math.min(vw * 0.9, 350), height: 150 }; }
+        },
+        onScan,
+        function () {} // อ่านไม่เจอในเฟรมนั้น — เงียบไว้
+      ).then(function () {
+        running = true;
+        var b = document.getElementById('btnStart');
+        b.textContent = '⏹ หยุดสแกน';
+        b.className = 'stop';
+        try {
+          var caps = scanner.getRunningTrackCapabilities();
+          if (caps && caps.torch) document.getElementById('btnTorch').style.display = 'inline-block';
+        } catch (e) {}
+      }).catch(function (err) {
+        document.getElementById('err').textContent =
+          '❌ เปิดกล้องไม่สำเร็จ:\n' + (err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : err) +
+          '\n\nถ้าขึ้น NotAllowedError = เบราว์เซอร์/iframe บล็อกกล้อง → แคปหน้านี้ส่งให้ Mercy';
+      });
+    }
+
+    function stop() {
+      if (scanner && running) {
+        scanner.stop().then(function () {
+          running = false;
+          var b = document.getElementById('btnStart');
+          b.textContent = '▶ เริ่มสแกน (กดเพื่อเปิดกล้อง)';
+          b.className = '';
+          document.getElementById('btnTorch').style.display = 'none';
+        });
+      }
+    }
+
+    document.getElementById('btnStart').addEventListener('click', function () {
+      running ? stop() : start();
+    });
+
+    var torchOn = false;
+    document.getElementById('btnTorch').addEventListener('click', function () {
+      if (!scanner || !running) return;
+      torchOn = !torchOn;
+      scanner.applyVideoConstraints({ advanced: [{ torch: torchOn }] }).catch(function () {});
+    });
+  </script>
+</body>
+</html>
