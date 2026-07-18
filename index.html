@@ -246,13 +246,14 @@
             throw new Error(res.error || 'server error');
           }
           failCount = 0;
+          var pf = res.platform === 'SHOPEE' ? 'Shopee' : 'TikTok';
           var doneIds = {};
           (res.results || []).forEach(function (r) {
             doneIds[r.scanId] = true;
-            if (r.status === 'MATCHED') setStatus(r.scanId, 'st-ok', '✅ อยู่ในรายการ TikTok');
+            if (r.status === 'MATCHED') setStatus(r.scanId, 'st-ok', '✅ อยู่ในรายการ ' + pf);
             else if (r.status === 'NOT_EXPECTED') {
-              if (res.expectedCount > 0) setStatus(r.scanId, 'st-warn', '⚠️ ไม่พบในรายการ TikTok');
-              else setStatus(r.scanId, 'st-ok', '✅ บันทึกแล้ว (ยังไม่มีข้อมูล TikTok ให้เทียบ)');
+              if (res.expectedCount > 0) setStatus(r.scanId, 'st-warn', '⚠️ ไม่พบในรายการ ' + pf);
+              else setStatus(r.scanId, 'st-ok', '✅ บันทึกแล้ว (ยังไม่มีข้อมูล ' + pf + ' ให้เทียบ)');
             }
             else if (r.status === 'DUPLICATE') setStatus(r.scanId, 'st-dup', '🔁 สแกนซ้ำ (เคยบันทึกแล้ว)');
             else if (r.status === 'ACKED') setStatus(r.scanId, 'st-ok', '✅ บันทึกแล้ว');
