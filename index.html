@@ -48,9 +48,8 @@
   <!-- ====== LOGIN VIEW ====== -->
   <div id="viewLogin" style="display:none">
     <div class="card">
-      <div style="margin-bottom:8px">เลือกชื่อของคุณ แล้วใส่ PIN 4 หลัก (ทำครั้งแรกครั้งเดียว เครื่องจะจำไว้)</div>
+      <div style="margin-bottom:8px">เลือกชื่อของคุณ (ทำครั้งแรกครั้งเดียว เครื่องจะจำไว้)</div>
       <select id="selName"><option>กำลังโหลดรายชื่อ…</option></select>
-      <input id="inpPin" type="tel" inputmode="numeric" maxlength="6" placeholder="PIN 4 หลัก">
       <div id="loginErr"></div>
       <button id="btnLogin">เข้าใช้งาน</button>
     </div>
@@ -110,7 +109,7 @@
     var HISTORY_MAX = 20;
 
     // ================== STATE ==================
-    var identity = null;          // {name, pin}
+    var identity = null;          // {name}
     var outbox = [];              // [{scanId, tracking, clientTs, source}]
     var scanner = null, running = false, audioCtx = null, torchOn = false;
     var lastSeen = {};
@@ -153,12 +152,11 @@
 
     document.getElementById('btnLogin').addEventListener('click', function () {
       var name = document.getElementById('selName').value;
-      var pin = document.getElementById('inpPin').value.trim();
-      if (!name || !pin) { document.getElementById('loginErr').textContent = 'เลือกชื่อและใส่ PIN ก่อน'; return; }
+      if (!name) { document.getElementById('loginErr').textContent = 'เลือกชื่อก่อน'; return; }
       document.getElementById('loginErr').textContent = 'กำลังตรวจสอบ…';
-      api('login', { name: name, pin: pin }).then(function (res) {
+      api('login', { name: name }).then(function (res) {
         if (res.ok) {
-          identity = { name: name, pin: pin };
+          identity = { name: name };
           lsSet('rs_identity', identity);
           document.getElementById('loginErr').textContent = '';
           showScan();
@@ -193,7 +191,7 @@
     // server ยังเช็คซ้ำอีกชั้นตอน scanBatch เป็น safety net เผื่อเพิ่งเพิ่ม watchlist ในช่วงที่ยังไม่ sync
     function syncWatchlist() {
       if (!identity) return;
-      api('watchSync', { name: identity.name, pin: identity.pin }).then(function (res) {
+      api('watchSync', { name: identity.name }).then(function (res) {
         if (res.ok) { watchMap = res.watch || {}; lsSet('rs_watchmap', watchMap); }
       }).catch(function () {}); // เน็ตหลุด — ใช้ watchMap เดิมที่มีอยู่ (จาก localStorage) ต่อไปก่อน
     }
@@ -319,7 +317,7 @@
       if (skipTicks > 0) { skipTicks--; return; }
       sending = true;
       var batch = outbox.slice(0, BATCH_MAX);
-      api('scanBatch', { name: identity.name, pin: identity.pin, scans: batch })
+      api('scanBatch', { name: identity.name, scans: batch })
         .then(function (res) {
           sending = false;
           if (!res.ok) {
@@ -454,7 +452,7 @@
       outbox = lsGet('rs_outbox', []);
       renderPending();
       identity = lsGet('rs_identity', null);
-      if (identity && identity.name && identity.pin) showScan(); else showLogin();
+      if (identity && identity.name) showScan(); else showLogin();
     })();
   </script>
 </body>
