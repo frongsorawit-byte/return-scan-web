@@ -83,6 +83,7 @@
       </div>
       <div id="reader"></div>
       <div id="err"></div>
+      <div id="camInfo" class="muted"></div>
     </div>
     <div class="card">
       <div class="stat">วันนี้สแกนแล้ว <b id="todayCount">0</b> ชิ้น</div>
@@ -464,9 +465,17 @@
         experimentalFeatures: { useBarCodeDetectorIfSupported: true },
         verbose: false
       });
+      var scanConfig = { fps: 10, qrbox: function (vw, vh) { return { width: Math.min(vw * 0.9, 350), height: 150 }; } };
+      // ขอความละเอียดสูง + โฟกัสต่อเนื่อง — จำเป็นมากบน iOS (Safari ไม่มี BarcodeDetector ต้องใช้ JS decoder ที่ต้องการภาพคมชัด
+      // ถึงจะอ่าน CODE-128 ติด) · Android ไม่กระทบเพราะใช้ตัว decode ของระบบอยู่แล้ว
+      var hiRes = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] };
+      startWith_(hiRes, scanConfig, true);
+    }
+
+    // เปิดกล้องด้วย constraints ที่กำหนด · allowRetry = ถ้าเปิดแบบละเอียดไม่ได้ (บางเครื่องเก่า) ให้ถอยไปเปิดแบบพื้นฐานอัตโนมัติ
+    function startWith_(constraints, scanConfig, allowRetry) {
       scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: function (vw, vh) { return { width: Math.min(vw * 0.9, 350), height: 150 }; } },
+        constraints, scanConfig,
         function (text) { addScan(text, 'CAMERA'); },
         function () {}
       ).then(function () {
@@ -477,7 +486,15 @@
           var caps = scanner.getRunningTrackCapabilities();
           if (caps && caps.torch) document.getElementById('btnTorch').style.display = 'inline-block';
         } catch (e) {}
+        // โชว์ความละเอียดกล้องจริงที่ได้ — ไว้เช็คว่า iOS ให้ hi-res ตามที่ขอไหม (ยิ่งสูงยิ่งอ่าน barcode ติดง่าย)
+        setTimeout(function () {
+          try {
+            var v = document.querySelector('#reader video');
+            if (v && v.videoWidth) document.getElementById('camInfo').textContent = 'กล้อง: ' + v.videoWidth + '×' + v.videoHeight + ' — ถือนิ่งๆ ระยะ ~15–20 ซม.';
+          } catch (e) {}
+        }, 900);
       }).catch(function (err) {
+        if (allowRetry) { startWith_({ facingMode: 'environment' }, scanConfig, false); return; }
         document.getElementById('err').textContent = '❌ เปิดกล้องไม่สำเร็จ: ' +
           ((err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : err));
       });
@@ -490,6 +507,7 @@
           var b = document.getElementById('btnStart');
           b.textContent = '▶ เริ่มสแกน'; b.className = '';
           document.getElementById('btnTorch').style.display = 'none';
+          document.getElementById('camInfo').textContent = '';
         }).catch(function () {});
       }
     }
