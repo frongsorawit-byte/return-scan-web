@@ -105,6 +105,7 @@
     var API_URL = 'https://script.google.com/macros/s/AKfycbzeMBiiRKTSOl8g6H6oPhjZlrIwTEwByMrWkZDbuHbSmCnJPoZYnXBB7cG4xP_ABuYS/exec';
     var DEBOUNCE_MS = 3000;      // กันกล้องอ่านโค้ดเดิมรัวๆ
     var FLUSH_INTERVAL = 2500;   // ms รอบส่ง outbox
+    var WATCH_SYNC_INTERVAL = 120000; // ms รอบ sync รายการเฝ้าระวังลงเครื่อง (เช็คได้ทันทีตอนสแกน ไม่ต้องรอ scanBatch)
     var BATCH_MAX = 20;
     var HISTORY_MAX = 20;
 
@@ -114,6 +115,8 @@
     var scanner = null, running = false, audioCtx = null, torchOn = false;
     var lastSeen = {};
     var sending = false, failCount = 0, skipTicks = 0;
+    var watchMap = lsGet('rs_watchmap', {}); // { trackingNo: reason } — sync จาก server ทุก WATCH_SYNC_INTERVAL
+    var locallyAlerted = {};      // { scanId: true } — กันเตือนซ้ำตอน server ยืนยันตามหลัง scan ที่ alert ไปแล้วตอนสแกน
 
     function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
     function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -182,7 +185,19 @@
       document.getElementById('whoName').textContent = identity.name;
       document.getElementById('todayCount').textContent = lsGet(todayKey(), 0);
       renderPending();
+      syncWatchlist();
     }
+
+    // ================== WATCHLIST SYNC (client-side instant check) ==================
+    // ดึงเลข tracking ที่ต้องเฝ้าระวังมาเก็บไว้ในเครื่อง เช็คได้ทันทีตอนสแกน (<1 วิ) ไม่ต้องรอผล scanBatch จาก server
+    // server ยังเช็คซ้ำอีกชั้นตอน scanBatch เป็น safety net เผื่อเพิ่งเพิ่ม watchlist ในช่วงที่ยังไม่ sync
+    function syncWatchlist() {
+      if (!identity) return;
+      api('watchSync', { name: identity.name, pin: identity.pin }).then(function (res) {
+        if (res.ok) { watchMap = res.watch || {}; lsSet('rs_watchmap', watchMap); }
+      }).catch(function () {}); // เน็ตหลุด — ใช้ watchMap เดิมที่มีอยู่ (จาก localStorage) ต่อไปก่อน
+    }
+    setInterval(syncWatchlist, WATCH_SYNC_INTERVAL);
 
     function beep(freq) {
       try {
@@ -220,7 +235,7 @@
       if (!watchQueue.length) { document.getElementById('watchModal').style.display = 'none'; return; }
       var w = watchQueue[0];
       document.getElementById('wmTracking').textContent = w.tracking;
-      document.getElementById('wmBuyer').textContent = 'ลูกค้า: ' + w.buyer;
+      document.getElementById('wmBuyer').textContent = w.buyer ? ('ลูกค้า: ' + w.buyer) : '';
       document.getElementById('wmReason').textContent = w.reason ? 'เหตุผล: ' + w.reason : '';
       document.getElementById('watchModal').style.display = 'flex';
       alarmBeep();
@@ -265,13 +280,23 @@
       lsSet(todayKey(), cnt);
       document.getElementById('todayCount').textContent = cnt;
 
+      // เช็ค watchlist ทันทีจากข้อมูลที่ sync ไว้ในเครื่อง — ไม่ต้องรอผลจาก server (เร็ว <1 วิ)
+      var isWatched = watchMap.hasOwnProperty(tr);
+
       var li = document.createElement('li');
       li.id = 'li-' + item.scanId;
       li.innerHTML = '<b>' + tr + '</b> <span style="color:#666;font-size:12px">' + fmtTime(new Date()) + '</span>' +
-        '<span class="st st-pending">⏳ กำลังส่ง…</span>';
+        (isWatched
+          ? '<span class="st st-watch">🚨 WATCHLIST — แยกไว้ อัดวิดีโอตอนแกะ</span>'
+          : '<span class="st st-pending">⏳ กำลังส่ง…</span>');
       var log = document.getElementById('log');
       log.insertBefore(li, log.firstChild);
       while (log.children.length > HISTORY_MAX) log.removeChild(log.lastChild);
+
+      if (isWatched) {
+        locallyAlerted[item.scanId] = true;
+        showWatchAlert(tr, '', watchMap[tr]);
+      }
     }
 
     function setStatus(scanId, cls, text) {
@@ -311,9 +336,12 @@
               var liEl = document.getElementById('li-' + r.scanId);
               if (liEl) { var b = liEl.querySelector('b'); if (b) trOfScan = b.textContent; }
               setStatus(r.scanId, 'st-watch', '🚨 WATCHLIST — แยกไว้ อัดวิดีโอตอนแกะ');
-              showWatchAlert(trOfScan, r.buyer || '', r.watchReason || '');
+              // ถ้าเครื่องนี้เตือนไปแล้วตอนสแกน (เช็คจาก watchMap ในเครื่อง) ไม่ต้องเตือนซ้ำ — เตือนเฉพาะกรณี server รู้ก่อน (เพิ่งเพิ่ม watchlist ในช่วงที่ยังไม่ sync)
+              if (!locallyAlerted[r.scanId]) showWatchAlert(trOfScan, r.buyer || '', r.watchReason || '');
+              delete locallyAlerted[r.scanId];
               return;
             }
+            delete locallyAlerted[r.scanId];
             if (r.status === 'MATCHED') setStatus(r.scanId, 'st-ok', '✅ อยู่ในรายการ ' + pf);
             else if (r.status === 'NOT_EXPECTED') {
               if (res.expectedCount > 0) setStatus(r.scanId, 'st-warn', '⚠️ ไม่พบในรายการ ' + pf);
