@@ -72,6 +72,7 @@
       <span class="badge" id="pendingBadge">รอส่ง: 0</span>
     </div>
     <div class="card">
+      <div id="browserWarn" class="err" style="display:none"></div>
       <button id="btnStart">▶ เริ่มสแกน</button>
       <div class="row">
         <button id="btnTorch" class="small" style="display:none">🔦 ไฟฉาย</button>
@@ -454,6 +455,10 @@
         document.getElementById('err').textContent = 'โหลดไลบรารีสแกนไม่ได้ — เช็คอินเทอร์เน็ตแล้วรีเฟรช';
         return;
       }
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+        document.getElementById('err').textContent = '❌ เบราว์เซอร์นี้เข้ากล้องไม่ได้ — ถ้าเปิดจากในแอป Line/Facebook ให้กดเมนู (⋯) แล้วเลือก "เปิดใน Safari/Chrome"';
+        return;
+      }
       scanner = new Html5Qrcode('reader', {
         formatsToSupport: [
           Html5QrcodeSupportedFormats.CODE_128,
@@ -465,20 +470,22 @@
         experimentalFeatures: { useBarCodeDetectorIfSupported: true },
         verbose: false
       });
-      var scanConfig = { fps: 10, qrbox: function (vw, vh) { return { width: Math.min(vw * 0.9, 350), height: 150 }; } };
-      // ขอความละเอียดสูง + โฟกัสต่อเนื่อง — จำเป็นมากบน iOS (Safari ไม่มี BarcodeDetector ต้องใช้ JS decoder ที่ต้องการภาพคมชัด
-      // ถึงจะอ่าน CODE-128 ติด) · Android ไม่กระทบเพราะใช้ตัว decode ของระบบอยู่แล้ว
-      var hiRes = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] };
-      startWith_(hiRes, scanConfig, true);
+      var qrbox = function (vw, vh) { return { width: Math.min(vw * 0.9, 350), height: 150 }; };
+      // hi-res + โฟกัสต่อเนื่อง ใส่ผ่าน videoConstraints (ช่องที่ html5-qrcode ส่งตรงเข้า getUserMedia) — จำเป็นบน iOS ที่ต้องพึ่ง JS decoder
+      startWith_({ fps: 10, qrbox: qrbox, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] } }, true);
     }
 
-    // เปิดกล้องด้วย constraints ที่กำหนด · allowRetry = ถ้าเปิดแบบละเอียดไม่ได้ (บางเครื่องเก่า) ให้ถอยไปเปิดแบบพื้นฐานอัตโนมัติ
-    function startWith_(constraints, scanConfig, allowRetry) {
-      scanner.start(
-        constraints, scanConfig,
-        function (text) { addScan(text, 'CAMERA'); },
-        function () {}
-      ).then(function () {
+    // เปิดกล้องด้วย scanConfig ที่กำหนด · allowRetry = ถ้าล้มเหลว ให้ถอยไปเปิดแบบพื้นฐาน (ตัด hi-res) อัตโนมัติ
+    function startWith_(scanConfig, allowRetry) {
+      var p;
+      try {
+        p = scanner.start(
+          { facingMode: 'environment' }, scanConfig,
+          function (text) { addScan(text, 'CAMERA'); },
+          function () {}
+        );
+      } catch (e) { camFail_(e, allowRetry, scanConfig); return; }
+      p.then(function () {
         running = true;
         var b = document.getElementById('btnStart');
         b.textContent = '⏹ หยุดสแกน'; b.className = 'stop';
@@ -493,11 +500,23 @@
             if (v && v.videoWidth) document.getElementById('camInfo').textContent = 'กล้อง: ' + v.videoWidth + '×' + v.videoHeight + ' — ถือนิ่งๆ ระยะ ~15–20 ซม.';
           } catch (e) {}
         }, 900);
-      }).catch(function (err) {
-        if (allowRetry) { startWith_({ facingMode: 'environment' }, scanConfig, false); return; }
-        document.getElementById('err').textContent = '❌ เปิดกล้องไม่สำเร็จ: ' +
-          ((err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : err));
-      });
+      }).catch(function (err) { camFail_(err, allowRetry, scanConfig); });
+    }
+
+    // เปิดกล้องไม่สำเร็จ — retry แบบพื้นฐานก่อน (เผื่อ hi-res เป็นตัวปัญหา) · ไม่งั้นโชว์สาเหตุที่ชัดเจน
+    function camFail_(err, allowRetry, scanConfig) {
+      if (allowRetry) { startWith_({ fps: scanConfig.fps, qrbox: scanConfig.qrbox }, false); return; }
+      var name = (err && err.name) ? err.name : '';
+      var msg;
+      if (name === 'NotAllowedError' || name === 'SecurityError')
+        msg = '❌ ยังไม่ได้อนุญาตกล้อง — แตะไอคอน 🔒 หรือ "AA" ข้างช่อง URL → กล้อง → อนุญาต แล้วรีเฟรช · ถ้าเปิดจากในแอป Line/Facebook ให้เลือก "เปิดใน Safari/Chrome" ก่อน';
+      else if (name === 'NotReadableError' || name === 'TrackStartError')
+        msg = '❌ กล้องถูกแอปอื่นใช้อยู่ — ปิดแอปกล้อง/วิดีโอคอลอื่น แล้วลองใหม่';
+      else if (name === 'NotFoundError' || name === 'OverconstrainedError')
+        msg = '❌ ไม่พบกล้องหลังของเครื่อง (' + name + ')';
+      else
+        msg = '❌ เปิดกล้องไม่สำเร็จ: ' + (name ? name + ': ' : '') + ((err && err.message) ? err.message : err);
+      document.getElementById('err').textContent = msg;
     }
 
     function stopCam() {
@@ -534,6 +553,15 @@
     document.getElementById('btnManualOk').addEventListener('click', manualSubmit);
     document.getElementById('inpManual').addEventListener('keydown', function (e) { if (e.key === 'Enter') manualSubmit(); });
 
+    // เตือนล่วงหน้าถ้าเปิดจากในแอปแชท (Line/FB/IG/Messenger) — browser ในแอปพวกนี้มักบล็อกกล้อง โดยเฉพาะ iOS
+    var inAppBrowser = /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|Messenger|MicroMessenger/i.test(navigator.userAgent || '');
+    (function () {
+      if (!inAppBrowser) return;
+      var w = document.getElementById('browserWarn');
+      w.textContent = '⚠️ คุณเปิดจากในแอปแชท กล้องอาจเปิดไม่ได้ — กดเมนู (⋯) มุมขวาบน แล้วเลือก "เปิดในเบราว์เซอร์" (Safari/Chrome)';
+      w.style.display = 'block';
+    })();
+
     // ================== DIAGNOSTICS ==================
     (function () {
       var rows = {
@@ -542,6 +570,7 @@
         'mediaDevices': (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? '✅' : '❌',
         'BarcodeDetector': ('BarcodeDetector' in window) ? '✅' : '⚠️ fallback',
         'html5-qrcode': (typeof Html5Qrcode !== 'undefined') ? '✅' : '❌ CDN blocked',
+        'in-app browser': inAppBrowser ? '⚠️ ใช่ (ควรเปิดใน Safari/Chrome)' : 'ไม่ (ดี)',
         'UA': navigator.userAgent
       };
       var html = '';
