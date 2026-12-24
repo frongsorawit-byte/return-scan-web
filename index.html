@@ -2,223 +2,259 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Return Scan — สแกนพัสดุตีกลับ</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14171C">
+  <title>สแกนพัสดุตีกลับ</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- media=print แล้วสลับ = ฟอนต์ไม่ขวางการเปิดหน้า เน็ตช้าก็ยิงได้ก่อนด้วยฟอนต์ของเครื่อง -->
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;800&family=Roboto+Mono:wght@500;700&display=swap">
   <style>
+    :root { --bg: #14171C; --panel: #1D2128; --btn: #2A2F38; --line: #333A45; --edge: #59616E; --text: #F4F5F7; --mute: #B4BBC6; --ink: #14171C; --blue: #2459C9; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, 'Segoe UI', Roboto, 'Noto Sans Thai', sans-serif; background: #111; color: #eee; padding: 12px; padding-bottom: 40px; }
-    h1 { font-size: 18px; margin-bottom: 8px; }
-    .card { background: #1e1e1e; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
-    button { width: 100%; padding: 14px; font-size: 17px; font-weight: bold; border: none; border-radius: 10px; background: #2e7d32; color: #fff; margin-bottom: 8px; }
-    button.stop { background: #b71c1c; }
-    button.small { width: auto; padding: 8px 14px; font-size: 14px; font-weight: normal; background: #333; margin: 0; }
-    select, input { width: 100%; padding: 12px; font-size: 17px; border-radius: 8px; border: 1px solid #444; background: #222; color: #eee; margin-bottom: 10px; }
-    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
-    .row { display: flex; gap: 8px; align-items: center; }
-    .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; }
-    .hdr .who { color: #4caf50; font-weight: bold; }
-    .hdr a { color: #888; font-size: 12px; }
-    .badge { background: #e65100; color: #fff; border-radius: 12px; padding: 2px 10px; font-size: 13px; display: none; }
-    ul#log { list-style: none; font-size: 15px; }
-    ul#log li { padding: 8px 0; border-bottom: 1px solid #333; word-break: break-all; }
-    ul#log li .st { display: block; font-size: 13px; margin-top: 2px; }
-    ul#log li .prod { display: none; font-size: 17px; font-weight: bold; color: #fff; margin-top: 4px; word-break: normal; }
-    ul#log li .why { display: none; font-size: 13px; color: #90caf9; margin-top: 2px; word-break: normal; }
-    .st-pending { color: #999; } .st-ok { color: #4caf50; } .st-warn { color: #ffb300; } .st-dup { color: #ff7043; } .st-err { color: #ef5350; }
-    #err, #loginErr { color: #ef5350; font-size: 14px; white-space: pre-wrap; word-break: break-all; margin-bottom: 8px; }
-    .muted { color: #777; font-size: 12px; margin-top: 6px; }
-    details { margin-top: 10px; } summary { color: #666; font-size: 12px; }
-    #manualWrap { display: none; margin-top: 8px; }
-    .stat { font-size: 14px; color: #aaa; }
-    .stat b { color: #eee; font-size: 18px; }
-    .st-watch { color: #ff1744; font-weight: bold; }
-    .st-shopee { color: #ee4d2d; font-weight: bold; }
-    #watchModal { display: none; position: fixed; inset: 0; background: rgba(140,0,0,.96); z-index: 999;
-      flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
-      animation: wblink .6s step-end infinite alternate; }
-    @keyframes wblink { 50% { background: rgba(90,0,0,.96); } }
-    #watchModal h2 { font-size: 26px; margin-bottom: 12px; }
-    #watchModal .tr { font-size: 22px; font-weight: bold; word-break: break-all; margin-bottom: 8px; }
-    #watchModal .who { font-size: 18px; color: #ffd54f; margin-bottom: 8px; word-break: break-all; }
-    #watchModal .why { font-size: 15px; color: #ffcdd2; margin-bottom: 16px; }
-    #watchModal .act { font-size: 20px; font-weight: bold; background: #fff; color: #b71c1c; border-radius: 10px; padding: 14px; margin-bottom: 20px; }
-    #watchModal button { background: #fff; color: #b71c1c; max-width: 300px; }
-    /* 🟠 Shopee — ของต่างแพลตฟอร์มหลุดมา ให้แยกไปให้ฝั่ง Shopee */
-    #shopeeModal { display: none; position: fixed; inset: 0; background: #ee4d2d; z-index: 998;
-      flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #fff; }
-    #shopeeModal .bag { font-size: 72px; line-height: 1; margin-bottom: 4px; }
-    #shopeeModal .brand { font-size: 40px; font-weight: 900; letter-spacing: -1px; margin-bottom: 16px; }
-    #shopeeModal h2 { font-size: 24px; margin-bottom: 12px; }
-    #shopeeModal .tr { font-size: 22px; font-weight: bold; word-break: break-all; margin-bottom: 16px; }
-    #shopeeModal .prod { font-size: 20px; font-weight: bold; white-space: pre-line; margin-bottom: 16px; }
-    #watchModal .prod { font-size: 18px; font-weight: bold; white-space: pre-line; margin-bottom: 12px; }
-    #shopeeModal .act { font-size: 20px; font-weight: bold; background: #fff; color: #ee4d2d; border-radius: 10px; padding: 14px; margin-bottom: 20px; }
-    #shopeeModal button { background: #fff; color: #ee4d2d; max-width: 300px; }
+    html, body { height: 100%; }
+    body { font-family: 'Noto Sans Thai', -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; line-height: 1.5; }
+    [hidden] { display: none !important; }
+    button, input, select { font-family: inherit; }
+    button { border: 0; border-radius: 12px; background: var(--btn); color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; min-height: 46px; }
+    button:disabled { opacity: .6; cursor: default; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #9CC2FF; outline-offset: 2px; }
+    input, select { width: 100%; height: 48px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); color: var(--text); padding: 0 14px; font-size: 16px; }
+    input::placeholder { color: var(--mute); opacity: 1; }
+    .mono { font-family: 'Roboto Mono', ui-monospace, Consolas, monospace; }
+    .errmsg { color: #FFB4AB; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+    .errmsg:empty { display: none; }
+
+    /* โครงแอป: มือถือ = เมนูล่าง · จอกว้าง 600px ขึ้นไป = เมนูซ้าย (มาตรฐาน N-03, N-06) */
+    #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+    main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; width: 100%; max-width: 720px; margin: 0 auto; }
+    #nav { flex-shrink: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+    #nav button { position: relative; height: 60px; border-radius: 14px; background: transparent; color: #C9CED6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 14px; line-height: 22px; }
+    #nav button[aria-current=page] { background: var(--blue); color: #fff; }
+    #nav svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    #nav .badge { position: absolute; top: 3px; left: 50%; margin-left: 9px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #C4121F; color: #fff; font-size: 13px; line-height: 22px; font-weight: 800; text-align: center; }
+    @media (min-width: 600px) {
+      #app { flex-direction: row; }
+      #nav { order: -1; width: 96px; display: flex; flex-direction: column; overflow-y: auto; padding: 14px 8px; border-top: 0; border-right: 1px solid var(--line); }
+      #nav button { width: 100%; height: 66px; flex-shrink: 0; }
+    }
+
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 14px 10px; flex-shrink: 0; }
+    h1 { font-size: 21px; line-height: 30px; font-weight: 800; }
+    .sub { font-size: 14px; line-height: 22px; color: var(--mute); }
+    .day { text-align: right; }
+    .day b { font-size: 26px; line-height: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .tab { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .pin { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; border-bottom: 1px solid var(--line); }
+    .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 12px 14px 16px; }
+    .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+    /* กล้อง: ครอปด้วยกรอบนอกเท่านั้น ห้ามย่อหรือ object-fit ตัว <video> — ตัวอ่านคำนวณตำแหน่งบาร์โค้ดจากขนาด <video> จริง
+       ช่องอ่านอยู่กลางวิดีโอเสมอ จึงจัดกลางวิดีโอให้ตรงกลางกรอบ */
+    #cam { position: relative; height: 176px; border-radius: 16px; overflow: hidden; background: #000; flex-shrink: 0; }
+    #camMid { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); }
+    #btnStart { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 16px; background: #1E7F4F; color: #fff; font-size: 24px; font-weight: 800; }
+    @media (max-height: 620px) { #cam { height: 150px; } }
+    /* ไปเมนูอื่น: ซ่อนหน้าสแกนแบบยังคงขนาดเดิม กล้องจะได้ไม่ต้องเปิดใหม่ */
+    #tab-scan.away { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+
+    .card { background: #fff; color: var(--ink); border-radius: 16px; overflow: hidden; margin-bottom: 12px; }
+    .band { padding: 9px 16px; font-size: 19px; line-height: 30px; font-weight: 800; background: var(--k); color: var(--kt); }
+    .body { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .body .mono { font-size: 16px; line-height: 22px; font-weight: 700; overflow-wrap: anywhere; }
+    .lead { font-size: 15px; line-height: 22px; color: #4A5260; margin-bottom: -6px; }
+    .model { font-size: 25px; line-height: 32px; font-weight: 800; overflow-wrap: anywhere; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chips span { border: 2px solid var(--ink); border-radius: 8px; padding: 1px 12px; font-size: 19px; line-height: 30px; font-weight: 600; overflow-wrap: anywhere; }
+    .chips .qty { background: var(--ink); color: #fff; font-weight: 800; }
+    .why { font-size: 16px; line-height: 24px; color: #4A5260; } .why b { color: var(--ink); }
+    .big { font-size: 23px; line-height: 34px; font-weight: 800; }
+    .todo { font-size: 17px; line-height: 27px; color: #323944; }
+
+    h2.seg { font-size: 14px; line-height: 22px; font-weight: 600; color: var(--mute); margin-bottom: 4px; }
+    .row { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 88px; }
+    .row i { width: 14px; height: 14px; border-radius: 4px; margin-top: 5px; flex-shrink: 0; background: var(--k); }
+    .row > div { min-width: 0; flex: 1; }
+    .row .t { font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+    .row .m, .row .mono { font-size: 14px; line-height: 22px; color: var(--mute); overflow-wrap: anywhere; }
+
+    .flt { display: flex; flex-wrap: wrap; gap: 8px; }
+    .flt button { height: 44px; min-height: 44px; padding: 0 14px; background: var(--panel); border: 2px solid var(--edge); }
+    .flt button[aria-pressed=true] { background: var(--text); border-color: var(--text); color: var(--ink); }
+    .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; line-height: 22px; color: var(--mute); }
+    .link { background: transparent; color: #9CC2FF; min-height: 44px; padding: 0 6px; font-size: 15px; flex-shrink: 0; }
+    .note { padding: 24px 0; font-size: 17px; line-height: 28px; } .note button { margin-top: 12px; padding: 0 18px; display: block; }
+    .undo { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--btn); border-radius: 12px; padding: 2px 8px 2px 14px; font-size: 15px; margin-bottom: 10px; }
+    .pcard .band { font-size: 17px; line-height: 28px; padding: 7px 16px; }
+    .pcard .body { gap: 6px; padding-bottom: 14px; } .pcard .t { font-size: 18px; line-height: 28px; font-weight: 800; overflow-wrap: anywhere; }
+    .pcard .m { font-size: 15px; line-height: 22px; color: #4A5260; overflow-wrap: anywhere; }
+    .pcard button { margin-top: 6px; min-height: 48px; background: var(--ink); color: #fff; font-size: 17px; font-weight: 800; }
+    .pcard .errmsg { color: #A30F1C; }
+    .item { display: block; width: 100%; text-align: left; border-radius: 0; border-top: 1px solid var(--line); background: transparent; padding: 14px 0; min-height: 76px; }
+    .item b { display: block; font-size: 18px; line-height: 28px; font-weight: 600; } .item span { display: block; font-size: 15px; line-height: 23px; font-weight: 400; color: var(--mute); }
+    #diag { width: 100%; font-size: 14px; border-collapse: collapse; } #diag td { padding: 6px 8px 6px 0; vertical-align: top; overflow-wrap: anywhere; } #diag td:first-child { color: var(--mute); white-space: nowrap; }
+
+    #viewLogin { max-width: 480px; margin: 0 auto; padding: 28px 18px; display: flex; flex-direction: column; gap: 16px; }
+    #btnLogin { background: #1E7F4F; color: #fff; min-height: 56px; font-size: 19px; font-weight: 800; }
+
+    #alert { position: fixed; inset: 0; z-index: 99; background: var(--k); color: var(--kt); display: flex; flex-direction: column; gap: 16px; padding: 32px 22px calc(22px + env(safe-area-inset-bottom)); overflow-y: auto; }
+    #alert > * { width: 100%; max-width: 520px; margin-inline: auto; flex-shrink: 0; }
+    #alert svg { width: 76px; height: 76px; margin-left: max(-4px, calc(50% - 264px)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    #alert h2 { font-size: 38px; line-height: 50px; font-weight: 800; }
+    #alert .as { font-size: 19px; line-height: 30px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
+    #alert .card { margin-bottom: 0; } #alert .body { padding: 16px 18px 18px; } #alert .body .mono { font-size: 18px; line-height: 24px; }
+    #alert ol { padding-left: 28px; font-size: 24px; line-height: 40px; font-weight: 800; }
+    #alert button { margin-top: auto; min-height: 64px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 21px; font-weight: 800; }
   </style>
 </head>
 <body>
-  <h1>📦 Return Scan — สแกนพัสดุตีกลับ</h1>
-
-  <!-- ====== LOGIN VIEW ====== -->
-  <div id="viewLogin" style="display:none">
-    <div class="card">
-      <div style="margin-bottom:8px">เลือกชื่อของคุณ (ทำครั้งแรกครั้งเดียว เครื่องจะจำไว้)</div>
-      <select id="selName"><option>กำลังโหลดรายชื่อ…</option></select>
-      <div id="loginErr"></div>
-      <button id="btnLogin">เข้าใช้งาน</button>
-    </div>
+  <div id="viewLogin" hidden>
+    <h1>สแกนพัสดุตีกลับ</h1>
+    <label for="selName">เลือกชื่อจุดสแกน (เลือกครั้งเดียว เครื่องจะจำไว้)</label>
+    <select id="selName"><option>กำลังโหลดรายชื่อ…</option></select>
+    <div id="loginErr" class="errmsg" role="alert"></div>
+    <button id="btnLogin">เข้าใช้งาน</button>
   </div>
 
-  <!-- ====== SCAN VIEW ====== -->
-  <div id="viewScan" style="display:none">
-    <div class="hdr">
-      <span>👤 <span class="who" id="whoName"></span> <a href="#" id="lnkLogout">(เปลี่ยนผู้ใช้)</a></span>
-      <span class="badge" id="pendingBadge">รอส่ง: 0</span>
-    </div>
-    <div class="card">
-      <div id="browserWarn" class="err" style="display:none"></div>
-      <button id="btnStart">▶ เริ่มสแกน</button>
-      <div class="row">
-        <button id="btnTorch" class="small" style="display:none">🔦 ไฟฉาย</button>
-        <button id="btnManual" class="small">⌨️ พิมพ์เลขเอง</button>
-      </div>
-      <div id="manualWrap">
-        <input id="inpManual" placeholder="พิมพ์เลขพัสดุ เช่น THT..." autocapitalize="characters">
-        <button id="btnManualOk" class="small">บันทึก</button>
-      </div>
-      <div id="reader"></div>
-      <div id="err"></div>
-      <div id="camInfo" class="muted"></div>
-    </div>
-    <div class="card">
-      <div class="stat">วันนี้สแกนแล้ว <b id="todayCount">0</b> ชิ้น<span id="shopeeStat" style="display:none"> · 🛍️ Shopee <b id="shopeeCount">0</b> ชิ้น</span></div>
-      <div class="muted">ตอนแกะซอง: ยิงบาร์โค้ดซ้ำอีกครั้ง จะขึ้นว่าข้างในควรเป็นสินค้าอะไร</div>
-    </div>
-    <div class="card">
-      <div style="font-size:13px;color:#aaa;margin-bottom:4px">รายการล่าสุด</div>
-      <ul id="log"></ul>
-    </div>
+  <div id="app" hidden>
+    <main>
+      <header>
+        <div><h1 id="title"></h1><div class="sub">จุดสแกน <span id="whoName"></span><span id="pending"></span></div></div>
+        <div class="day"><div class="sub">วันนี้ ทุกเครื่อง</div><b id="dayCount">–</b> ใบ</div>
+      </header>
+
+      <section id="tab-scan" class="tab">
+        <div class="pin">
+          <div id="browserWarn" class="errmsg"></div>
+          <div id="cam"><div id="camMid"><div id="reader"></div></div><button id="btnStart">เริ่มสแกน</button></div>
+          <div class="cols3">
+            <button id="btnStop" disabled>หยุดกล้อง</button>
+            <button id="btnTorch" disabled aria-pressed="false">ไฟฉาย</button>
+            <button id="btnManual" aria-expanded="false" aria-controls="manualWrap">พิมพ์เลขเอง</button>
+          </div>
+          <div id="manualWrap" hidden style="display:flex;gap:8px">
+            <input id="inpManual" aria-label="เลขพัสดุ" placeholder="พิมพ์เลขพัสดุ เช่น THT…" autocapitalize="characters" autocomplete="off">
+            <button id="btnManualOk" style="padding:0 18px;flex-shrink:0">บันทึก</button>
+          </div>
+          <div id="err" class="errmsg" role="alert"></div>
+        </div>
+        <div id="feed" class="scroll">
+          <div id="latest" aria-live="polite"></div>
+          <h2 class="seg" id="feedHead">ก่อนหน้านี้ในเครื่องนี้</h2>
+          <div id="feedRows"></div>
+        </div>
+      </section>
+
+      <section id="tab-today" class="tab" hidden>
+        <div class="pin">
+          <input id="q" type="search" aria-label="ค้นหาเลขพัสดุหรือชื่อรุ่น" placeholder="ค้นหาเลขพัสดุหรือชื่อรุ่น" autocomplete="off">
+          <div id="flt" class="flt" role="group" aria-label="กรองตามสถานะ ติ๊กได้หลายอัน"></div>
+          <div class="line"><span id="todayInfo" aria-live="polite"></span><button class="link" id="todayReload">อัปเดต</button></div>
+        </div>
+        <div class="scroll" id="todayRows"></div>
+      </section>
+
+      <section id="tab-pile" class="tab" hidden>
+        <div class="scroll" style="padding-top:0">
+          <div class="line"><span id="pileInfo"></span><button class="link" id="pileReload">อัปเดต</button></div>
+          <div id="undoBar" class="undo" hidden><span id="undoText"></span><button class="link" id="undoBtn">เลิกทำใบล่าสุด</button></div>
+          <div id="pileRows"></div>
+        </div>
+      </section>
+
+      <section id="tab-more" class="tab" hidden>
+        <div class="scroll" style="padding-top:0">
+          <button class="item" id="moreUser"><b>เปลี่ยนชื่อจุดสแกน</b><span id="moreUserNote"></span></button>
+          <button class="item" id="moreSend"><b>ข้อมูลที่รอส่ง</b><span id="moreSendNote"></span></button>
+          <button class="item" id="moreDiag" aria-expanded="false" aria-controls="diagWrap"><b>ตรวจเครื่องและกล้อง</b><span>ใช้ตอนกล้องไม่ติดหรือยิงไม่เข้า</span></button>
+          <div id="diagWrap" hidden><table id="diag"></table></div>
+        </div>
+      </section>
+    </main>
+    <nav id="nav" aria-label="เมนูหลัก"></nav>
   </div>
 
-  <details>
-    <summary>ข้อมูลวินิจฉัย (สำหรับแก้ปัญหา)</summary>
-    <div class="card"><table id="diag" style="width:100%;font-size:12px"></table></div>
-  </details>
-
-  <!-- 🚨 WATCHLIST ALERT -->
-  <div id="watchModal">
-    <h2>🚨 ลูกค้าเฝ้าระวัง!</h2>
-    <div class="tr" id="wmTracking"></div>
-    <div class="who" id="wmBuyer"></div>
-    <div class="why" id="wmReason"></div>
-    <div class="prod" id="wmProduct"></div>
-    <div class="act">📹 แยกพัสดุนี้ออก<br>อัดวิดีโอตอนแกะทุกขั้นตอน</div>
-    <button id="wmOk">รับทราบ — แยกพัสดุแล้ว</button>
-  </div>
-
-  <!-- 🟠 SHOPEE ALERT — ของ Shopee หลุดมาฝั่งนี้ -->
-  <div id="shopeeModal">
-    <div class="bag">🛍️</div>
-    <div class="brand">Shopee</div>
-    <h2>พัสดุนี้เป็นของ Shopee!</h2>
-    <div class="tr" id="smTracking"></div>
-    <div class="prod" id="smProduct"></div>
-    <div class="act">📦 แยกออกไป<br>ให้ฝั่ง Shopee จัดการเอง</div>
-    <button id="smOk">รับทราบ — แยกแล้ว</button>
-  </div>
+  <div id="alert" role="alertdialog" aria-modal="true" aria-labelledby="alTitle" hidden></div>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
     // ================== CONFIG ==================
     var API_URL = 'https://script.google.com/macros/s/AKfycbyHhmB0CDDPumxav7AtiZEos26g9G0ps1p5Z_7E-BpbYlZjhGjcstsGgNg-1rXPM51ukQ/exec';
-    var DEBOUNCE_MS = 3000;      // กันกล้องอ่านโค้ดเดิมรัวๆ
-    var FLUSH_INTERVAL = 2500;   // ms รอบส่ง outbox
-    var WATCH_SYNC_INTERVAL = 120000; // ms รอบ sync รายการเฝ้าระวังลงเครื่อง (เช็คได้ทันทีตอนสแกน ไม่ต้องรอ scanBatch)
+    var SEEN_MS = 3000;           // บาร์โค้ดต้องหายไปจากกล้องนานเท่านี้ จึงนับเป็นการยิงครั้งใหม่
+    var FLUSH_INTERVAL = 2500;    // ms รอบส่ง outbox
+    var SYNC_INTERVAL = 120000;   // ms รอบดึงรายการเฝ้าระวัง + จำนวนกองแยก
     var BATCH_MAX = 20;
-    var HISTORY_MAX = 20;
+    var FEED_MAX = 50;
+
+    // ================== ข้อความและสีของแต่ละกรณี (ชื่อกรณีตรงกับ scanKind_ ใน return-scan-app/src/Api.gs) ==================
+    var KINDS = {
+      wait:    { bg: '#2A2F38', fg: '#F4F5F7', short: 'กำลังเช็ค' },
+      found:   { bg: '#1E7F4F', fg: '#FFFFFF', short: 'อยู่ในรายการ', none: 'ยังไม่มีชื่อสินค้า' },
+      missing: { bg: '#F5C518', fg: '#14171C', status: 'ไม่พบในรายการคืน', short: 'ไม่พบ', none: 'ยังไม่รู้ว่าเป็นสินค้าอะไร', todo: 'บันทึกแล้ว วางรวมกองปกติได้' },
+      watch:   { bg: '#A30F1C', fg: '#FFFFFF', status: 'ลูกค้าเฝ้าระวัง', short: 'เฝ้าระวัง', none: 'ยังไม่รู้ว่าเป็นสินค้าอะไร', todo: 'แยกออก แล้วอัดวิดีโอตอนแกะ', finish: 'อัดวิดีโอแกะแล้ว',
+                 title: 'ลูกค้าเฝ้าระวัง', ack: 'แยกพัสดุแล้ว', steps: ['แยกซองนี้ออก ยังไม่ต้องแกะ', 'อัดวิดีโอตอนแกะทุกขั้นตอน'], icon: 'M12 3L2 20h20L12 3M12 10v4M12 17v.01' },
+      shopee:  { bg: '#FF9142', fg: '#14171C', status: 'ของ Shopee', short: 'Shopee', none: 'ยังไม่รู้ว่าเป็นสินค้าอะไร', todo: 'วางที่กอง Shopee', finish: 'ส่งให้ฝั่ง Shopee แล้ว',
+                 title: 'ของ Shopee', ack: 'วางกอง Shopee แล้ว', steps: ['วางที่กอง Shopee'], icon: 'M4 8h16l-1 13H5L4 8M8 8a4 4 0 0 1 8 0' },
+      other:   { bg: '#C9CED6', fg: '#14171C', status: 'ยังไม่รู้แพลตฟอร์ม', short: 'ไม่รู้แพลตฟอร์ม', none: 'ไม่เจอทั้งใน TikTok และ Shopee', todo: 'แยกไว้กองต่างหาก แล้วถ่ายรูปใบปะหน้าส่งหัวหน้า', finish: 'รู้ที่มาแล้ว' },
+      open:    { bg: '#2459C9', fg: '#FFFFFF', status: 'เคยสแกนแล้ว', short: 'สแกนซ้ำ', none: 'ยังไม่รู้ว่าเป็นสินค้าอะไร' }
+    };
+    var FILTERS = ['found', 'missing', 'watch', 'shopee', 'other'];
+    // เมนูทั้งหมดอยู่ที่นี่ที่เดียว ใช้ทั้งแถบล่างและแถบซ้าย (N-07)
+    var NAV = [
+      { id: 'scan', name: 'สแกน', title: 'สแกนพัสดุตีกลับ', icon: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M12 8v8M16 8v8' },
+      { id: 'today', name: 'วันนี้', title: 'สแกนวันนี้', icon: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01' },
+      { id: 'pile', name: 'กองแยก', title: 'กองแยกที่รอจัดการ', icon: 'M12 3l9 5-9 5-9-5 9-5M3 12.5l9 5 9-5M3 17l9 5 9-5' },
+      { id: 'more', name: 'เพิ่มเติม', title: 'เพิ่มเติม', icon: 'M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0' }
+    ];
+    var REASON_TH = {
+      'Ordered wrong size': 'สั่งผิดไซส์', 'Change of mind': 'เปลี่ยนใจ', "Product doesn't match description": 'ไม่ตรงปก',
+      'Wrong product sent': 'ส่งสินค้าผิด', 'Poor quality': 'คุณภาพไม่ดี', 'Package or product is damaged': 'ของเสียหาย',
+      "Product is defective or doesn't work": 'สินค้ามีตำหนิ'
+    };
+    var MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
     // ================== STATE ==================
     var identity = null;          // {name}
-    var outbox = [];              // [{scanId, tracking, clientTs, source}]
-    var scanner = null, running = false, audioCtx = null, torchOn = false;
-    var lastSeen = {};
-    var sending = false, failCount = 0, skipTicks = 0;
-    var watchMap = lsGet('rs_watchmap', {}); // { trackingNo: reason } — sync จาก server ทุก WATCH_SYNC_INTERVAL
-    var locallyAlerted = {};      // { scanId: true } — กันเตือนซ้ำตอน server ยืนยันตามหลัง scan ที่ alert ไปแล้วตอนสแกน
-    var stationPlatform = 'TIKTOK'; // จุดสแกนนี้เป็นของแพลตฟอร์มไหน (จากชื่อ login) — ตั้งตอน showScan
-    var shopeeScans = {};         // { scanId: true } — สแกนที่ตรวจว่าเป็นของ Shopee (กัน server ทับสถานะส้มตอน flush)
+    var station = 'TIKTOK';       // จุดสแกนของแพลตฟอร์มไหน (จากชื่อ)
+    var outbox = [];              // ใบที่ยังไม่ถึง server
+    var feed = [];                // ใบที่ยิงจากเครื่องนี้วันนี้ ใหม่ → เก่า
+    var alerts = [];              // จอเตือนที่รอรับทราบ
+    var lists = { today: { rows: null }, pile: { rows: null } };
+    var watch = lsGet('rs_watch2', { watch: lsGet('rs_watchmap', {}), known: {}, hasShopee: false });   // rs_watchmap = ชื่อที่หน้ารุ่นก่อนใช้
+    var serverDay = null;         // จำนวนใบวันนี้จาก server (null = ยังอ่านไม่ได้)
+    var route = { tab: 'scan', st: [], q: '' };
+    var undoIds = [];
+    var scanner = null, running = false, starting = false, torchOn = false, audioCtx = null;
+    var lastSeen = {}, sending = false, failCount = 0, skipTicks = 0;
 
+    // ================== ตัวช่วย ==================
+    function $(id) { return document.getElementById(id); }
     function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
-    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-    function shopeeKey() { return 'rs_shopee_' + new Date().toISOString().slice(0, 10); }
-    function todayKey() { return 'rs_count_' + new Date().toISOString().slice(0, 10); }
-
-    // ================== API ==================
-    function api(action, payload) {
-      return fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: action, payload: payload })
-      }).then(function (r) { return r.json(); });
+    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('เก็บลงเครื่องไม่ได้', k, e); } }
+    function two(n) { return ('0' + n).slice(-2); }
+    function localDay(d) { d = d || new Date(); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+    function localStamp(d) { return localDay(d) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()); }
+    // 'yyyy-MM-dd HH:mm' → '09:41 น.' หรือ '23 ธ.ค. 09:41 น.' ถ้าไม่ใช่วันนี้
+    function niceTime(at) {
+      var p = String(at || '').match(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/);
+      if (!p) return '';
+      return (at.slice(0, 10) === localDay() ? '' : Number(p[3]) + ' ' + MONTHS[p[2] - 1] + ' ') + p[4] + ' น.';
     }
-
-    // ================== LOGIN ==================
-    function showLogin(msg) {
-      document.getElementById('viewLogin').style.display = 'block';
-      document.getElementById('viewScan').style.display = 'none';
-      if (msg) document.getElementById('loginErr').textContent = msg;
-      api('staffNames', {}).then(function (res) {
-        var sel = document.getElementById('selName');
-        sel.innerHTML = '';
-        (res.names || []).forEach(function (n) {
-          var o = document.createElement('option');
-          o.value = n; o.textContent = n; sel.appendChild(o);
-        });
-        if (!res.names || !res.names.length) {
-          document.getElementById('loginErr').textContent = 'ยังไม่มีรายชื่อพนักงานในระบบ — แจ้งแอดมินเพิ่มชื่อในแท็บ Staff';
-        }
-      }).catch(function () {
-        document.getElementById('loginErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ — เช็คสัญญาณแล้วรีเฟรชหน้า';
-      });
+    // สร้าง element ด้วย textContent เท่านั้น — ชื่อสินค้ามาจากภายนอก ห้ามกลายเป็น HTML
+    function el(tag, cls, text, kids) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text != null) n.textContent = text;
+      (kids || []).forEach(function (k) { if (k) n.appendChild(k); });
+      return n;
     }
-
-    document.getElementById('btnLogin').addEventListener('click', function () {
-      var name = document.getElementById('selName').value;
-      if (!name) { document.getElementById('loginErr').textContent = 'เลือกชื่อก่อน'; return; }
-      document.getElementById('loginErr').textContent = 'กำลังตรวจสอบ…';
-      api('login', { name: name }).then(function (res) {
-        if (res.ok) {
-          identity = { name: name };
-          lsSet('rs_identity', identity);
-          document.getElementById('loginErr').textContent = '';
-          showScan();
-        } else {
-          document.getElementById('loginErr').textContent = res.error || 'เข้าไม่ได้';
-        }
-      }).catch(function () {
-        document.getElementById('loginErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่';
-      });
-    });
-
-    document.getElementById('lnkLogout').addEventListener('click', function (e) {
-      e.preventDefault();
-      stopCam();
-      identity = null;
-      localStorage.removeItem('rs_identity');
-      showLogin();
-    });
-
-    // ================== SCAN VIEW ==================
-    function showScan() {
-      document.getElementById('viewLogin').style.display = 'none';
-      document.getElementById('viewScan').style.display = 'block';
-      document.getElementById('whoName').textContent = identity.name;
-      stationPlatform = /shopee/i.test(identity.name) ? 'SHOPEE' : 'TIKTOK';
-      document.getElementById('todayCount').textContent = lsGet(todayKey(), 0);
-      renderShopeeCount();
-      renderPending();
-      syncWatchlist();
+    function fill(node, kids) { node.textContent = ''; kids.forEach(function (k) { if (k) node.appendChild(k); }); }
+    function paint(node, kind) { node.style.setProperty('--k', KINDS[kind].bg); node.style.setProperty('--kt', KINDS[kind].fg); return node; }
+    function svgIcon(d) {
+      var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+      s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p); return s;
     }
+    function button(cls, text, fn) { var b = el('button', cls, text); b.addEventListener('click', fn); return b; }
+    function uuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2, 10); }
 
     // เลขพัสดุรูปมาตรฐาน — คู่แฝดของ normalizeTracking_ ใน return-scan-app/src/Util.gs (แก้ที่หนึ่งต้องแก้อีกที่)
     // KEX: บาร์โค้ด = TIK+12 หลัก (บางใบมี NO####) แต่ TikTok เก็บ TIK+10 หลัก — ไม่ตัดท้าย = จับคู่ไม่ได้ ไซเรนไม่ดัง
@@ -227,438 +263,434 @@
       var kex = s.match(/^(TIK\d{10})\d{2}(?:NO\d+)?$/);
       return kex ? kex[1] : s;
     }
-
-    // ================== PRODUCT TEXT (สินค้าที่ "ควร" อยู่ในซอง — จากที่ลูกค้าแจ้งคืน) ==================
-    var REASON_TH = {
-      'Ordered wrong size': 'สั่งผิดไซส์', 'Change of mind': 'เปลี่ยนใจ', "Product doesn't match description": 'ไม่ตรงปก',
-      'Wrong product sent': 'ส่งสินค้าผิด', 'Poor quality': 'คุณภาพไม่ดี', 'Package or product is damaged': 'ของเสียหาย',
-      "Product is defective or doesn't work": 'สินค้ามีตำหนิ'
-    };
-    function productLines(items) {
-      return (items || []).map(function (it) {
-        return [it.model || it.sku, it.variant].filter(Boolean).join(' · ') + ' × ' + (it.qty || 1);
-      });
-    }
-    function reasonText(reason) {
-      return String(reason || '').split(', ').filter(Boolean).map(function (x) { return REASON_TH[x] || x; }).join(', ');
-    }
-    // textContent เท่านั้น — ชื่อสินค้ามาจากข้อมูลภายนอก ห้ามใส่เป็น HTML
-    function setProduct(scanId, r) {
-      var li = document.getElementById('li-' + scanId);
-      if (!li || !r.items || !r.items.length) return;
-      var prod = li.querySelector('.prod'), why = li.querySelector('.why');
-      prod.innerHTML = '';
-      productLines(r.items).forEach(function (line) { var d = document.createElement('div'); d.textContent = line; prod.appendChild(d); });
-      prod.style.display = 'block';
-      if (r.reason) { why.textContent = 'เหตุผลที่คืน: ' + reasonText(r.reason); why.style.display = 'block'; }
-    }
-    function renderShopeeCount() {
-      var n = lsGet(shopeeKey(), 0);
-      document.getElementById('shopeeCount').textContent = n;
-      document.getElementById('shopeeStat').style.display = n ? 'inline' : 'none';
-    }
-
-    // ================== PLATFORM DETECTION (จากแพทเทิร์นเลขแทร็ก) ==================
-    // แยกว่าเลขแทร็กนี้เป็นของแพลตฟอร์มไหน จากขนส่ง/รูปแบบเลข (บอสให้ข้อมูล 20/7/2026)
-    // ใช้เตือนเวลาของ Shopee หลุดมาฝั่ง Tiktok (99% เป็น Tiktok, 1% เป็น Shopee ต้องแยกไปให้ทีม Shopee)
-    // เพิ่มขนส่ง/แพทเทิร์นใหม่ที่นี่ได้เลย แล้ว redeploy
+    // เดาแพลตฟอร์มจากรูปแบบเลข — เดาเท่านั้น: TikTok ก็มีเลข TH+ตัวเลขใช้บ้าง (วัด 24/12/2026: 65 แถว) จึงต้องเทียบ watch.known ก่อนเสมอ
     function classifyPlatform(tr) {
-      // --- Shopee (เช็คก่อน เพราะ TH+เลข ต้องไม่โดน THT ของ Tiktok ดัก) ---
-      if (/^TH\d/.test(tr)) return 'SHOPEE';   // Flash Shopee เช่น TH2641879537951 (ต่างจาก THT ของ Tiktok)
-      if (/^SPX/.test(tr)) return 'SHOPEE';    // Shopee Express (เดาไว้ก่อน — รอตัวอย่างจริงจากบอส)
-      // --- Tiktok ---
-      if (/^THT\d/.test(tr)) return 'TIKTOK';  // Flash Tiktok
-      if (/^TIK\d/.test(tr)) return 'TIKTOK';  // KEX Express
-      if (/^JTTH\d/.test(tr)) return 'TIKTOK'; // J&T (prefix JTTH)
-      if (/^[A-Z]{2}\d{9}TH$/.test(tr)) return 'TIKTOK'; // ไปรษณีย์ไทย เช่น WC757785092TH
-      if (/^\d+$/.test(tr)) return 'TIKTOK';   // J&T เลขล้วน
-      return 'UNKNOWN';                        // ไม่รู้จัก → ปล่อยเป็น flow ปกติ (ไม่เด้งส้ม กันเตือนมั่ว)
+      if (/^TH\d/.test(tr) || /^SPX/.test(tr)) return 'SHOPEE';
+      if (/^(THT|TIK|JTTH)\d/.test(tr) || /^[A-Z]{2}\d{9}TH$/.test(tr) || /^\d+$/.test(tr)) return 'TIKTOK';
+      return 'UNKNOWN';
+    }
+    // บอกได้ทันทีจากข้อมูลในเครื่อง ไม่ต้องรอ server (null = ต้องรอ)
+    function guessKind(tr) {
+      if (watch.watch.hasOwnProperty(tr)) return 'watch';
+      if (station === 'SHOPEE') return null;
+      var k = watch.known[tr];
+      if (k === 'S') return 'shopee';
+      if (k === 'T' || classifyPlatform(tr) !== 'SHOPEE') return null;
+      return watch.hasShopee ? 'other' : 'shopee';
     }
 
-    // ================== WATCHLIST SYNC (client-side instant check) ==================
-    // ดึงเลข tracking ที่ต้องเฝ้าระวังมาเก็บไว้ในเครื่อง เช็คได้ทันทีตอนสแกน (<1 วิ) ไม่ต้องรอผล scanBatch จาก server
-    // server ยังเช็คซ้ำอีกชั้นตอน scanBatch เป็น safety net เผื่อเพิ่งเพิ่ม watchlist ในช่วงที่ยังไม่ sync
-    function syncWatchlist() {
-      if (!identity) return;
-      api('watchSync', { name: identity.name }).then(function (res) {
-        if (res.ok) { watchMap = res.watch || {}; lsSet('rs_watchmap', watchMap); }
-      }).catch(function () {}); // เน็ตหลุด — ใช้ watchMap เดิมที่มีอยู่ (จาก localStorage) ต่อไปก่อน
+    // ================== API ==================
+    // text/plain = ไม่ต้อง preflight · มีเวลารอสูงสุดเสมอ ไม่งั้นเน็ตค้างแล้วคิวส่งจะค้างตลอดไป (ส่งซ้ำได้ปลอดภัย server กันซ้ำด้วย scanId)
+    function api(action, payload, ms) {
+      var ctl = window.AbortController ? new AbortController() : null;
+      var timer = ctl && setTimeout(function () { ctl.abort(); }, ms || 30000);
+      return fetch(API_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: action, payload: payload }), signal: ctl ? ctl.signal : undefined
+      }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (res) { clearTimeout(timer); return res; }, function (e) { clearTimeout(timer); throw e; });
     }
-    setInterval(syncWatchlist, WATCH_SYNC_INTERVAL);
+    function authLost(res) { if (!res.authFail) return false; stopCam(); showLogin(res.error); return true; }
 
-    function beep(freq) {
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.connect(g); g.connect(audioCtx.destination);
-        o.frequency.value = freq || 1200; g.gain.value = 0.3;
-        o.start(); o.stop(audioCtx.currentTime + 0.12);
-      } catch (e) {}
-      if (navigator.vibrate) navigator.vibrate(100);
+    // ================== LOGIN ==================
+    function showLogin(msg) {
+      $('app').hidden = true; $('viewLogin').hidden = false;
+      $('loginErr').textContent = msg || '';
+      api('staffNames', {}).then(function (res) {
+        fill($('selName'), (res.names || []).map(function (n) { var o = el('option', '', n); o.value = n; return o; }));
+        if (!res.names || !res.names.length) $('loginErr').textContent = 'ยังไม่มีรายชื่อจุดสแกนในระบบ แจ้งหัวหน้าให้เพิ่มชื่อก่อน';
+      }).catch(function () { $('loginErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ เช็คสัญญาณแล้วเปิดหน้านี้ใหม่'; });
+    }
+    $('btnLogin').addEventListener('click', function () {
+      var name = $('selName').value, b = $('btnLogin');
+      if (!name) { $('loginErr').textContent = 'เลือกชื่อก่อน'; return; }
+      b.disabled = true; $('loginErr').textContent = '';
+      api('login', { name: name }).then(function (res) {
+        b.disabled = false;
+        if (!res.ok) { $('loginErr').textContent = res.error || 'เข้าใช้งานไม่ได้ ลองใหม่อีกครั้ง'; return; }
+        identity = { name: name }; lsSet('rs_identity', identity); showApp();
+      }).catch(function () { b.disabled = false; $('loginErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'; });
+    });
+    function showApp() {
+      $('viewLogin').hidden = true; $('app').hidden = false;
+      $('whoName').textContent = identity.name; $('moreUserNote').textContent = 'ตอนนี้ใช้ชื่อ ' + identity.name;
+      station = /shopee/i.test(identity.name) ? 'SHOPEE' : 'TIKTOK';
+      renderRoute(); renderFeed(); renderPending(); sync();
     }
 
-    // เสียงเตือน watchlist — ไซเรนสั้น 4 จังหวะ + สั่นยาว
-    function alarmBeep() {
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        var t = audioCtx.currentTime;
-        for (var i = 0; i < 4; i++) {
-          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-          o.connect(g); g.connect(audioCtx.destination);
-          o.frequency.value = (i % 2 === 0) ? 880 : 660;
-          g.gain.setValueAtTime(0.4, t + i * 0.25);
-          o.start(t + i * 0.25); o.stop(t + i * 0.25 + 0.2);
-        }
-      } catch (e) {}
-      if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 500]);
-    }
-
-    var watchQueue = [];
-    function showWatchAlert(tracking, buyer, reason, scanId, product) {
-      watchQueue.push({ tracking: tracking, buyer: buyer, reason: reason, scanId: scanId, product: product || '' });
-      renderWatchModal();
-    }
-    function renderWatchModal() {
-      if (!watchQueue.length) { document.getElementById('watchModal').style.display = 'none'; return; }
-      var w = watchQueue[0];
-      document.getElementById('wmTracking').textContent = w.tracking;
-      document.getElementById('wmBuyer').textContent = w.buyer ? ('ลูกค้า: ' + w.buyer) : '';
-      document.getElementById('wmReason').textContent = w.reason ? 'เหตุผล: ' + w.reason : '';
-      document.getElementById('wmProduct').textContent = w.product;
-      document.getElementById('watchModal').style.display = 'flex';
-      alarmBeep();
-    }
-    // จอเตือนขึ้นทันทีตอนยิง ส่วนชื่อสินค้าตามมาจาก server ทีหลัง → เติมลงจอที่เปิดอยู่โดยไม่ส่งเสียงซ้ำ
-    function fillAlertProduct(scanId, text) {
-      [[watchQueue, 'wmProduct'], [shopeeQueue, 'smProduct']].forEach(function (p) {
-        p[0].forEach(function (a, i) {
-          if (a.scanId !== scanId) return;
-          a.product = text;
-          if (i === 0) document.getElementById(p[1]).textContent = text;
-        });
+    // ================== เมนู ==================
+    var navBtns = {};
+    NAV.forEach(function (n) {
+      var b = navBtns[n.id] = button('', null, function () { if (route.tab !== n.id) location.hash = '#' + n.id; });
+      b.appendChild(svgIcon(n.icon)); b.appendChild(el('span', '', n.name)); $('nav').appendChild(b);
+    });
+    // เมนูและตัวกรองอยู่ในลิงก์: #today?st=missing&st=shopee&q=nolan (F-20)
+    function readRoute() {
+      var h = location.hash.replace(/^#/, '').split('?'), r = { tab: 'scan', st: [], q: '' };
+      if (NAV.some(function (n) { return n.id === h[0]; })) r.tab = h[0];
+      if (h[1]) h[1].split('&').forEach(function (kv) {
+        var i = kv.indexOf('='), k = kv.slice(0, i), v = kv.slice(i + 1).replace(/\+/g, ' ');
+        try { v = decodeURIComponent(v); } catch (e) { return; }   // ลิงก์ขาดท่อน = ข้ามตัวกรองนั้น
+        if (k === 'st' && FILTERS.indexOf(v) !== -1 && r.st.indexOf(v) === -1) r.st.push(v);
+        if (k === 'q') r.q = v;
       });
+      return r;
     }
-    document.getElementById('wmOk').addEventListener('click', function () {
-      watchQueue.shift();
-      renderWatchModal();
-    });
+    function writeFilters() {
+      var p = route.st.map(function (s) { return 'st=' + s; });
+      if (route.q) p.push('q=' + encodeURIComponent(route.q));
+      history.replaceState(null, '', '#today' + (p.length ? '?' + p.join('&') : ''));
+    }
+    function renderRoute() {
+      var was = route.tab; route = readRoute();
+      NAV.forEach(function (n) {
+        var on = n.id === route.tab;
+        if (on) { navBtns[n.id].setAttribute('aria-current', 'page'); $('title').textContent = n.title; } else navBtns[n.id].removeAttribute('aria-current');
+        if (n.id !== 'scan') $('tab-' + n.id).hidden = !on;
+      });
+      $('tab-scan').classList.toggle('away', route.tab !== 'scan');
+      holdCam(route.tab !== 'scan');
+      if (route.tab !== 'pile' && was === 'pile') { undoIds = []; }
+      if (route.tab === 'today') { $('q').value = route.q; loadList('today'); }
+      if (route.tab === 'pile') loadList('pile');
+      if (route.tab === 'more') renderPending();
+    }
+    window.addEventListener('hashchange', function () { if (identity) renderRoute(); });
+    function renderBadge() {
+      var b = navBtns.pile.querySelector('.badge'), n = lists.pile.rows ? lists.pile.rows.length : 0;
+      if (b) b.remove();
+      if (n) { b = el('span', 'badge', n > 99 ? '99+' : n); b.setAttribute('aria-label', 'ค้าง ' + n + ' ใบ'); navBtns.pile.appendChild(b); }
+    }
 
-    // เสียงเตือน Shopee — 2 โน้ตกลางๆ (สังเกตง่ายแต่ไม่หลอนเท่าไซเรน watchlist)
-    function shopeeBeep() {
+    // ================== การ์ดและแถว ==================
+    function kindOf(e) { return e.st === 'wait' && !e.kind ? 'wait' : (e.dup && (e.kind === 'found' || e.kind === 'missing') ? 'open' : e.kind); }
+    function statusOf(e) {
+      var k = kindOf(e);
+      if (e.st === 'bad') return 'เลขไม่ถูกต้อง ไม่ได้บันทึก';
+      if (k === 'wait') return 'กำลังเช็ค…';
+      if (k === 'found') return 'อยู่ในรายการคืน ' + (e.pf === 'SHOPEE' ? 'Shopee' : 'TikTok');
+      return KINDS[k].status + (e.dup && k !== 'open' ? ' · เคยสแกนแล้ว' : '');
+    }
+    // "ดำ สั้น,XS" → [ดำ สั้น] [XS]
+    function variantParts(v) { var i = String(v || '').lastIndexOf(','); return (i < 0 ? [v] : [v.slice(0, i), v.slice(i + 1)]).map(function (x) { return String(x || '').trim(); }).filter(Boolean); }
+    function reasonText(r) { return String(r || '').split(', ').filter(Boolean).map(function (x) { return REASON_TH[x] || x; }).join(', '); }
+    function productBlock(e) {
+      var out = [];
+      if (e.items && e.items.length) {
+        out.push(el('div', 'lead', 'ข้างในควรเป็น'));
+        e.items.forEach(function (it) {
+          var chips = variantParts(it.variant).map(function (x) { return el('span', '', x); });
+          chips.push(el('span', 'qty', (it.qty || 1) + ' ชิ้น'));
+          out.push(el('div', '', null, [el('div', 'model', it.model || it.sku), el('div', 'chips', null, chips)]));
+        });
+        if (e.reason) out.push(el('div', 'why', 'ลูกค้าคืนเพราะ: ', [el('b', '', reasonText(e.reason))]));
+        return out;
+      }
+      if (e.st === 'bad') return out;
+      if (e.st === 'wait') {
+        out.push(el('div', 'big', 'กำลังหาว่าเป็นสินค้าอะไร'));
+        if (failCount) out.push(el('div', 'todo', 'ยังส่งไม่ได้ เก็บไว้ในเครื่องแล้ว ยิงใบต่อไปได้ จะส่งเองเมื่อเน็ตกลับมา'));
+        return out;
+      }
+      var k = KINDS[kindOf(e)];
+      out.push(el('div', 'big', k.none)); if (k.todo) out.push(el('div', 'todo', k.todo));
+      return out;
+    }
+    function cardOf(e) {
+      return paint(el('section', 'card', null, [el('div', 'band', statusOf(e)), el('div', 'body', null, [el('div', 'mono', e.no)].concat(productBlock(e)))]), kindOf(e));
+    }
+    function rowOf(kind, line, meta, no) {
+      var i = el('i'); i.setAttribute('aria-hidden', 'true');
+      return paint(el('div', 'row', null, [i, el('div', '', null, [el('div', 't', line), el('div', 'm', meta), el('div', 'mono', no)])]), kind);
+    }
+    function textOf(e) {
+      if (e.items && e.items.length) return e.items.map(function (it) { return [it.model || it.sku, it.variant].filter(Boolean).join(' · ') + ' × ' + (it.qty || 1); }).join(' + ');
+      return e.st === 'wait' ? 'กำลังหาว่าเป็นสินค้าอะไร' : KINDS[kindOf(e)].none || '';
+    }
+
+    // ================== หน้าสแกน ==================
+    var showLatest = false;   // เปิดหน้ามาใหม่ยังไม่ต้องโชว์การ์ดใบเก่า
+    function renderFeed() {
+      var top = showLatest ? feed[0] : null, rest = top ? feed.slice(1) : feed;
+      fill($('latest'), top ? [cardOf(top)] : []);
+      $('feedHead').hidden = !rest.length;
+      fill($('feedRows'), rest.map(function (e) { return rowOf(kindOf(e), textOf(e), statusOf(e) + ' · ' + niceTime(e.at), e.no); }));
+    }
+    function saveFeed() { lsSet('rs_feed', { day: localDay(), list: feed }); }
+    function renderPending() {
+      var n = outbox.length;
+      $('pending').textContent = n ? ' · รอส่ง ' + n + ' ใบ' : '';
+      $('moreSendNote').textContent = n ? 'รอส่ง ' + n + ' ใบ เก็บอยู่ในเครื่องนี้ กดเพื่อส่งเดี๋ยวนี้' : 'ส่งครบแล้ว ไม่มีใบค้างในเครื่อง';
+      var fresh = outbox.filter(function (o, i) { return !feed.some(function (e) { return e.no === o.tracking && e.id !== o.scanId && e.st === 'ok'; }) && !outbox.slice(0, i).some(function (x) { return x.tracking === o.tracking; }); }).length;
+      $('dayCount').textContent = serverDay == null ? '–' : serverDay + fresh;   // อ่านไม่ได้ = ขีด ไม่ใช่ 0 (U-02)
+    }
+    function flashErr(msg) { $('err').textContent = msg; setTimeout(function () { if ($('err').textContent === msg) $('err').textContent = ''; }, 3000); }
+
+    function addScan(text, source) {
+      if (alerts.length) return;   // ยังไม่รับทราบจอเตือน กล้องที่ค้างอยู่ต้องไม่ยิงใบเดิมซ้ำ
+      var tr = normalizeTracking(text);
+      if (!/^[A-Z0-9-]{8,}$/.test(tr)) { flashErr('เลขไม่ถูกรูปแบบ: ' + tr); return; }
+      var now = Date.now(), seen = lastSeen[tr];
+      lastSeen[tr] = now;          // ค้างกล้องไว้ที่ใบเดิม = ต่อเวลาไปเรื่อยๆ ไม่นับเป็นการยิงใหม่
+      if (seen && now - seen < SEEN_MS) return;
+      beep();
+      var e = { id: uuid(), no: tr, at: localStamp(new Date()), kind: guessKind(tr), st: 'wait', reason: '', items: [] };
+      outbox.push({ scanId: e.id, tracking: tr, clientTs: new Date().toISOString().replace('T', ' ').slice(0, 19), source: source, platform: 'TIKTOK', detectedPlatform: classifyPlatform(tr) });
+      lsSet('rs_outbox', outbox);
+      feed.unshift(e); feed = feed.slice(0, FEED_MAX); saveFeed();
+      showLatest = true; renderFeed(); renderPending(); $('feed').scrollTop = 0;
+      if (KINDS[e.kind || 'wait'].steps) raise(e, { why: watch.watch[tr] || '' });
+    }
+
+    function applyResult(r) {
+      var e = feed.filter(function (x) { return x.id === r.scanId; })[0] || { id: r.scanId, no: '', at: '' };
+      if (!e.no) { var o = outbox.filter(function (x) { return x.scanId === r.scanId; })[0]; if (o) e.no = o.tracking; }
+      if (r.status === 'INVALID') { e.st = 'bad'; e.kind = 'missing'; drop(e.id); return; }
+      e.st = 'ok'; e.dup = r.status === 'DUPLICATE'; e.items = r.items || []; e.reason = r.reason || ''; e.pf = r.matchPlatform || '';
+      // backend รุ่นเก่าไม่ส่ง kind → เทียบเองจากสถานะ (ใช้ตอนถอยรุ่น)
+      e.kind = r.kind || (r.watch ? 'watch' : r.matchPlatform === 'SHOPEE' && station !== 'SHOPEE' ? 'shopee' : e.kind || (e.items.length || r.status === 'MATCHED' ? 'found' : 'missing'));
+      if (KINDS[e.kind].steps) raise(e, { why: r.watchReason || watch.watch[e.no] || '', buyer: r.buyer || '' }); else drop(e.id);
+    }
+
+    // ================== จอเตือน ==================
+    var alerted = {};
+    function raise(e, extra) {
+      var a = alerts.filter(function (x) { return x.e.id === e.id; })[0];
+      if (a) { a.e = e; a.why = extra.why || a.why; a.buyer = extra.buyer || a.buyer; if (a === alerts[0]) renderAlert(false); return; }
+      if (alerted[e.id] || e.acked) return;   // รับทราบไปแล้วตอนยิง ไม่เตือนซ้ำตอน server ตอบ
+      alerted[e.id] = true;
+      alerts.push({ e: e, why: extra.why, buyer: extra.buyer });
+      if (alerts.length === 1) renderAlert(true);
+    }
+    function drop(id) { var first = alerts[0]; alerts = alerts.filter(function (a) { return a.e.id !== id; }); if (first && alerts[0] !== first) renderAlert(true); }
+    function renderAlert(sound) {
+      var box = $('alert'), a = alerts[0];
+      box.hidden = !a;
+      if (!a) { box.textContent = ''; return; }
+      var e = a.e, k = KINDS[e.kind], sub;
+      if (e.kind === 'watch') sub = (a.buyer ? 'ลูกค้า: ' + a.buyer + '\n' : '') + (a.why ? 'อยู่ในรายชื่อเพราะ: ' + a.why : '');
+      else sub = (e.items && e.items.length) || watch.known[e.no] === 'S' ? 'เจอในรายการคืนของ Shopee แล้ว' : 'เลขพัสดุเป็นแบบที่ Shopee ใช้';
+      var body = el('div', 'body', null, [el('div', 'mono', e.no)].concat(e.items && e.items.length ? productBlock(e) : [el('div', 'todo', e.st === 'wait' ? 'กำลังหาว่าเป็นสินค้าอะไร' : k.none)]));
+      var title = el('h2', '', k.title); title.id = 'alTitle';
+      fill(paint(box, e.kind), [svgIcon(k.icon), title, sub ? el('div', 'as', sub) : null, el('div', 'card', null, [body]),
+        el('ol', '', null, k.steps.map(function (s) { return el('li', '', s); })),
+        button('', k.ack, function () { lastSeen[e.no] = Date.now(); e.acked = true; saveFeed(); alerts.shift(); renderAlert(true); })]);
+      if (sound) { if (e.kind === 'watch') tones([880, 660, 880, 660], 0.25, 0.4, [300, 100, 300, 100, 500]); else tones([760, 760], 0.22, 0.35, [200, 80, 200]); }
+    }
+    function tones(freqs, gap, vol, buzz) {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         var t = audioCtx.currentTime;
-        for (var i = 0; i < 2; i++) {
+        freqs.forEach(function (f, i) {
           var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-          o.connect(g); g.connect(audioCtx.destination);
-          o.frequency.value = 760;
-          g.gain.setValueAtTime(0.35, t + i * 0.22);
-          o.start(t + i * 0.22); o.stop(t + i * 0.22 + 0.16);
-        }
-      } catch (e) {}
-      if (navigator.vibrate) navigator.vibrate([200, 80, 200]);
+          o.connect(g); g.connect(audioCtx.destination); o.frequency.value = f; g.gain.setValueAtTime(vol, t + i * gap);
+          o.start(t + i * gap); o.stop(t + i * gap + gap * 0.75);
+        });
+      } catch (e) { console.warn('เล่นเสียงไม่ได้', e); }
+      if (navigator.vibrate) navigator.vibrate(buzz);
     }
+    function beep() { tones([1200], 0.16, 0.3, 100); }
 
-    var shopeeQueue = [];
-    function showShopeeAlert(tracking, scanId, product) {
-      shopeeQueue.push({ tracking: tracking, scanId: scanId, product: product || '' });
-      renderShopeeModal();
-    }
-    function renderShopeeModal() {
-      if (!shopeeQueue.length) { document.getElementById('shopeeModal').style.display = 'none'; return; }
-      document.getElementById('smTracking').textContent = shopeeQueue[0].tracking;
-      document.getElementById('smProduct').textContent = shopeeQueue[0].product;
-      document.getElementById('shopeeModal').style.display = 'flex';
-      shopeeBeep();
-    }
-    document.getElementById('smOk').addEventListener('click', function () {
-      shopeeQueue.shift();
-      renderShopeeModal();
-    });
-
-    function uuid() {
-      return (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
-        : Date.now() + '-' + Math.random().toString(36).slice(2, 10);
-    }
-
-    function fmtTime(d) { return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
-
-    // เพิ่มสแกนใหม่ (จากกล้องหรือพิมพ์เอง)
-    function addScan(text, source) {
-      var tr = normalizeTracking(text);
-      if (!/^[A-Z0-9-]{8,}$/.test(tr)) {
-        document.getElementById('err').textContent = 'เลขไม่ถูกรูปแบบ: ' + tr;
-        setTimeout(function () { document.getElementById('err').textContent = ''; }, 2500);
-        return;
-      }
-      var now = Date.now();
-      if (lastSeen[tr] && now - lastSeen[tr] < DEBOUNCE_MS) return;
-      lastSeen[tr] = now;
-      beep();
-
-      // ตรวจแพลตฟอร์มจากแพทเทิร์นเลข + เช็ค watchlist ทันทีในเครื่อง (ไม่ต้องรอ server, <1 วิ)
-      var detected = classifyPlatform(tr);
-      var isWatched = watchMap.hasOwnProperty(tr);
-      // ของ Shopee หลุดมาจุดที่ไม่ใช่ Shopee → เตือนส้ม (watchlist สีแดง priority สูงกว่า ถ้าเจอทั้งคู่)
-      var isShopeeMisrouted = !isWatched && detected === 'SHOPEE' && stationPlatform !== 'SHOPEE';
-
-      var item = {
-        scanId: uuid(),
-        tracking: tr,
-        clientTs: new Date().toISOString().replace('T', ' ').slice(0, 19),
-        source: source,
-        platform: 'TIKTOK',
-        detectedPlatform: detected
-      };
-      outbox.push(item);
-      lsSet('rs_outbox', outbox);
-      renderPending();
-
-      var cnt = lsGet(todayKey(), 0) + 1;
-      lsSet(todayKey(), cnt);
-      document.getElementById('todayCount').textContent = cnt;
-
-      var statusHtml = isWatched
-        ? '<span class="st st-watch">🚨 WATCHLIST — แยกไว้ อัดวิดีโอตอนแกะ</span>'
-        : (isShopeeMisrouted
-          ? '<span class="st st-shopee">🛍️ ของ Shopee — แยกให้ฝั่ง Shopee</span>'
-          : '<span class="st st-pending">⏳ กำลังส่ง…</span>');
-      var li = document.createElement('li');
-      li.id = 'li-' + item.scanId;
-      li.innerHTML = '<b>' + tr + '</b> <span style="color:#666;font-size:12px">' + fmtTime(new Date()) + '</span>' + statusHtml +
-        '<div class="prod"></div><div class="why"></div>';
-      var log = document.getElementById('log');
-      log.insertBefore(li, log.firstChild);
-      while (log.children.length > HISTORY_MAX) log.removeChild(log.lastChild);
-
-      if (isWatched) {
-        locallyAlerted[item.scanId] = true;
-        showWatchAlert(tr, '', watchMap[tr], item.scanId);
-      } else if (isShopeeMisrouted) {
-        shopeeScans[item.scanId] = true;
-        showShopeeAlert(tr, item.scanId);
-      }
-    }
-
-    function setStatus(scanId, cls, text) {
-      var li = document.getElementById('li-' + scanId);
-      if (!li) return;
-      var st = li.querySelector('.st');
-      st.className = 'st ' + cls;
-      st.textContent = text;
-    }
-
-    function renderPending() {
-      var b = document.getElementById('pendingBadge');
-      b.textContent = 'รอส่ง: ' + outbox.length;
-      b.style.display = outbox.length ? 'inline-block' : 'none';
-    }
-
-    // ================== FLUSHER (ส่ง outbox → server, ทน offline) ==================
+    // ================== ส่งขึ้น server (ทนเน็ตหลุด) ==================
     function flush() {
       if (!identity || sending || !outbox.length) return;
       if (skipTicks > 0) { skipTicks--; return; }
       sending = true;
-      var batch = outbox.slice(0, BATCH_MAX);
-      api('scanBatch', { name: identity.name, scans: batch })
-        .then(function (res) {
-          sending = false;
-          if (!res.ok) {
-            if (res.authFail) { stopCam(); showLogin(res.error); return; }
-            throw new Error(res.error || 'server error');
-          }
-          failCount = 0;
-          var pf = res.platform === 'SHOPEE' ? 'Shopee' : 'TikTok';
-          var doneIds = {};
-          (res.results || []).forEach(function (r) {
-            doneIds[r.scanId] = true;
-            var product = productLines(r.items).join('\n');
-            setProduct(r.scanId, r);
-            if (product) fillAlertProduct(r.scanId, product);
-            var isShopee = shopeeScans[r.scanId] || r.matchPlatform === 'SHOPEE';
-            if (isShopee && r.status !== 'DUPLICATE' && r.status !== 'ACKED') { lsSet(shopeeKey(), lsGet(shopeeKey(), 0) + 1); renderShopeeCount(); }
-            if (r.watch) {
-              var trOfScan = '';
-              var liEl = document.getElementById('li-' + r.scanId);
-              if (liEl) { var b = liEl.querySelector('b'); if (b) trOfScan = b.textContent; }
-              setStatus(r.scanId, 'st-watch', '🚨 WATCHLIST — แยกไว้ อัดวิดีโอตอนแกะ');
-              // ถ้าเครื่องนี้เตือนไปแล้วตอนสแกน (เช็คจาก watchMap ในเครื่อง) ไม่ต้องเตือนซ้ำ — เตือนเฉพาะกรณี server รู้ก่อน (เพิ่งเพิ่ม watchlist ในช่วงที่ยังไม่ sync)
-              if (!locallyAlerted[r.scanId]) showWatchAlert(trOfScan, r.buyer || '', r.watchReason || '', r.scanId, product);
-              delete locallyAlerted[r.scanId];
-              delete shopeeScans[r.scanId];
-              return;
-            }
-            delete locallyAlerted[r.scanId];
-            // ของ Shopee ที่ยิงจากจุดอื่น — สถานะส้มเสมอ (ต้องแยกกอง) แล้วบอกต่อว่ารู้สินค้าหรือยัง
-            if (isShopee && stationPlatform !== 'SHOPEE') {
-              // เครื่องเดาไม่ออกว่าเป็น Shopee (เลขแปลก) แต่ server รู้ → เด้งจอส้มตอนนี้
-              if (!shopeeScans[r.scanId]) {
-                var liS = document.getElementById('li-' + r.scanId);
-                showShopeeAlert(liS ? liS.querySelector('b').textContent : '', r.scanId, product);
-              }
-              delete shopeeScans[r.scanId];
-              setStatus(r.scanId, 'st-shopee', '🛍️ ของ Shopee — แยกให้ฝั่ง Shopee' +
-                (r.status === 'DUPLICATE' ? ' (เคยสแกนแล้ว)' : (r.status === 'NOT_EXPECTED' ? ' (ยังไม่รู้สินค้า)' : '')));
-              return;
-            }
-            if (r.status === 'MATCHED') setStatus(r.scanId, 'st-ok', '✅ อยู่ในรายการ ' + pf);
-            else if (r.status === 'NOT_EXPECTED') {
-              if (res.expectedCount > 0) setStatus(r.scanId, 'st-warn', '⚠️ ไม่พบในรายการ ' + pf);
-              else setStatus(r.scanId, 'st-ok', '✅ บันทึกแล้ว (ยังไม่มีข้อมูล ' + pf + ' ให้เทียบ)');
-            }
-            else if (r.status === 'DUPLICATE') setStatus(r.scanId, 'st-dup', product ? '🔁 เคยสแกนแล้ว — ข้างในควรเป็น:' : '🔁 สแกนซ้ำ (เคยบันทึกแล้ว)');
-            else if (r.status === 'ACKED') setStatus(r.scanId, 'st-ok', '✅ บันทึกแล้ว');
-            else setStatus(r.scanId, 'st-err', '❌ เลขไม่ถูกต้อง ไม่ได้บันทึก');
-          });
-          outbox = outbox.filter(function (s) { return !doneIds[s.scanId]; });
-          lsSet('rs_outbox', outbox);
-          renderPending();
-        })
-        .catch(function () {
-          sending = false;
-          failCount++;
-          skipTicks = Math.min(Math.pow(2, failCount), 12); // backoff สูงสุด ~30 วิ
-        });
+      api('scanBatch', { name: identity.name, scans: outbox.slice(0, BATCH_MAX) }, 90000).then(function (res) {
+        sending = false;
+        if (!res.ok) { if (authLost(res)) return; throw new Error(res.error || 'server error'); }
+        failCount = 0;
+        var done = {};
+        (res.results || []).forEach(function (r) { done[r.scanId] = true; applyResult(r); });
+        outbox = outbox.filter(function (s) { return !done[s.scanId]; });
+        lsSet('rs_outbox', outbox); saveFeed();
+        if (res.dayCount != null) serverDay = res.dayCount;
+        renderFeed(); renderPending();
+        if ((res.results || []).some(function (r) { return r.kind && KINDS[r.kind].finish; })) loadList('pile');
+      }).catch(function (e) {
+        sending = false; failCount++; console.warn('ส่งไม่สำเร็จ จะลองใหม่', e);
+        skipTicks = Math.min(Math.pow(2, failCount), 12);   // เว้นช่วงห่างขึ้น สูงสุด ~30 วิ
+        renderFeed(); renderPending();
+      });
     }
     setInterval(flush, FLUSH_INTERVAL);
     window.addEventListener('online', function () { skipTicks = 0; });
 
-    // ================== CAMERA ==================
+    function sync() {
+      if (!identity) return;
+      api('watchSync', { name: identity.name }, 60000).then(function (res) {
+        if (!res.ok) { authLost(res); return; }
+        watch = { watch: res.watch || {}, known: res.known || {}, hasShopee: !!res.hasShopee }; lsSet('rs_watch2', watch);
+      }).catch(function (e) { console.warn('ดึงรายการเฝ้าระวังไม่สำเร็จ ใช้ชุดเดิมในเครื่องต่อ', e); });
+      loadList('pile');
+    }
+    setInterval(function () { if (!document.hidden) sync(); }, SYNC_INTERVAL);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
+
+    // ================== หน้า "วันนี้" และ "กองแยก" ==================
+    function loadList(part) {
+      var L = lists[part], ticket = L.ticket = (L.ticket || 0) + 1;
+      L.loading = true; renderList(part);
+      api('dayList', { name: identity.name, part: part }, 45000).then(function (res) {
+        if (ticket !== L.ticket) return;   // มีคำขอใหม่กว่าแล้ว คำตอบเก่าห้ามทับ
+        L.loading = false;
+        if (!res.ok) { if (authLost(res)) return; throw new Error(res.error); }
+        L.failed = false; L.rows = res.rows; L.asOf = res.asOf; L.days = res.pileDays; serverDay = res.dayCount;
+        renderList(part); renderPending();
+      }).catch(function (e) { if (ticket !== L.ticket) return; console.warn('อ่านรายการไม่สำเร็จ', part, e); L.loading = false; L.failed = true; renderList(part); });
+    }
+    function renderList(part) { if (part === 'today') renderToday(); else { renderPile(); renderBadge(); } }
+    function failNote(part) {
+      return el('div', 'note', 'อ่านรายการไม่สำเร็จ ใบที่ยิงไว้ไม่หาย เช็คสัญญาณเน็ตแล้วลองอีกครั้ง', [button('', 'ลองอีกครั้ง', function () { loadList(part); })]);
+    }
+    function foldText(s) { return String(s || '').toLowerCase().replace(/เเ/g, 'แ').replace(/\s+/g, ' ').trim(); }
+    function lineOf(r) { return r.text || KINDS[r.kind].none; }
+    function renderToday() {
+      var L = lists.today, rows = L.rows || [], find = foldText(route.q);
+      var hit = rows.filter(function (r) { return !find || foldText(r.no + ' ' + lineOf(r)).indexOf(find) !== -1; });
+      fill($('flt'), FILTERS.map(function (k) {
+        var on = route.st.indexOf(k) !== -1, n = hit.filter(function (r) { return r.kind === k; }).length;
+        var b = button('', KINDS[k].short + (L.rows ? ' ' + n : ''), function () {
+          route.st = on ? route.st.filter(function (x) { return x !== k; }) : route.st.concat(k);
+          writeFilters(); renderToday(); var again = $('flt').children[FILTERS.indexOf(k)]; if (again) again.focus();
+        });
+        b.setAttribute('aria-pressed', on); return b;
+      }));
+      var shown = hit.filter(function (r) { return !route.st.length || route.st.indexOf(r.kind) !== -1; });
+      $('todayReload').disabled = !!L.loading;
+      $('todayInfo').textContent = !L.rows ? (L.loading ? 'กำลังโหลด…' : '') :
+        'แสดง ' + shown.length + ' จาก ' + rows.length + ' ใบ · ' + (L.failed ? 'อัปเดตไม่สำเร็จ ข้อมูล ณ ' : L.loading ? 'กำลังอัปเดต ข้อมูล ณ ' : 'ข้อมูล ณ ') + L.asOf + ' น.' + (outbox.length ? ' · รอส่งอีก ' + outbox.length + ' ใบ' : '');
+      var box = $('todayRows');
+      if (!L.rows) return fill(box, L.failed ? [failNote('today')] : []);
+      if (!rows.length) return fill(box, [el('div', 'note', 'วันนี้ยังไม่มีใครยิงพัสดุ')]);
+      if (!shown.length) return fill(box, [el('div', 'note', 'ไม่มีใบที่ตรงกับที่ค้นหาหรือสถานะที่ติ๊กไว้', [button('', 'ล้างการค้นหาและตัวกรอง', function () { route.st = []; route.q = ''; $('q').value = ''; writeFilters(); renderToday(); })])]);
+      fill(box, shown.map(function (r) { return rowOf(r.kind, lineOf(r), KINDS[r.kind].short + ' · ' + niceTime(r.at), r.no); }));
+    }
+    $('q').addEventListener('input', function () { route.q = $('q').value; writeFilters(); renderToday(); });
+    $('todayReload').addEventListener('click', function () { loadList('today'); });
+    $('pileReload').addEventListener('click', function () { loadList('pile'); });
+
+    var pileBusy = {}, pileErr = {};
+    function renderPile() {
+      var L = lists.pile;
+      $('pileReload').disabled = !!L.loading;
+      $('pileInfo').textContent = !L.rows ? (L.loading ? 'กำลังโหลด…' : '') : 'ค้าง ' + L.rows.length + ' ใบ ใน ' + L.days + ' วัน · ' + (L.failed ? 'อัปเดตไม่สำเร็จ ข้อมูล ณ ' : 'ข้อมูล ณ ') + L.asOf + ' น.';
+      $('undoBar').hidden = !undoIds.length; $('undoText').textContent = 'จัดการแล้ว ' + undoIds.length + ' ใบ';
+      if (!L.rows) return fill($('pileRows'), L.failed ? [failNote('pile')] : []);
+      if (!L.rows.length) return fill($('pileRows'), [el('div', 'note', 'ไม่มีซองค้างในกองแยก')]);
+      fill($('pileRows'), L.rows.map(function (r) {
+        var b = button('', pileBusy[r.id] ? 'กำลังบันทึก…' : KINDS[r.kind].finish || 'จัดการแล้ว', function () { finish(r.id); }); b.disabled = !!pileBusy[r.id];
+        return paint(el('article', 'card pcard', null, [el('div', 'band', KINDS[r.kind].status), el('div', 'body', null, [el('div', 't', lineOf(r)), el('div', 'm', r.no + ' · ' + niceTime(r.at)), el('div', 'errmsg', pileErr[r.id] || ''), b])]), r.kind);
+      }));
+    }
+    function mark(id, done) {
+      return api('markPile', { name: identity.name, scanId: id, done: done }, 90000).then(function (res) { if (!res.ok) { authLost(res); throw new Error(res.error); } });
+    }
+    function finish(id) {
+      if (pileBusy[id]) return;
+      pileBusy[id] = true; delete pileErr[id]; renderPile();
+      mark(id, true).then(function () {
+        delete pileBusy[id]; undoIds.push(id); lists.pile.ticket++; lists.pile.loading = false;   // คำตอบที่ขอไว้ก่อนกด ห้ามเอาใบนี้กลับมา
+        lists.pile.rows = lists.pile.rows.filter(function (r) { return r.id !== id; }); renderList('pile');
+      }).catch(function (e) { console.warn('บันทึกกองแยกไม่สำเร็จ', e); delete pileBusy[id]; pileErr[id] = 'บันทึกไม่สำเร็จ ใบนี้ยังค้างอยู่ ลองกดอีกครั้ง'; renderPile(); });
+    }
+    $('undoBtn').addEventListener('click', function () {
+      var b = $('undoBtn'), id = undoIds[undoIds.length - 1];
+      if (!id) return;
+      b.disabled = true;
+      mark(id, false).then(function () { b.disabled = false; undoIds.pop(); loadList('pile'); })
+        .catch(function (e) { console.warn('เลิกทำไม่สำเร็จ', e); b.disabled = false; $('undoText').textContent = 'เลิกทำไม่สำเร็จ ลองอีกครั้ง'; });
+    });
+
+    // ================== กล้อง ==================
+    function camButtons() {
+      $('btnStart').hidden = running; $('btnStart').disabled = starting; $('btnStart').textContent = starting ? 'กำลังเปิดกล้อง…' : 'เริ่มสแกน';
+      $('btnStop').disabled = !running; if (!running) { $('btnTorch').disabled = true; torchOn = false; }
+      $('btnTorch').setAttribute('aria-pressed', torchOn); $('btnTorch').textContent = torchOn ? 'ปิดไฟฉาย' : 'ไฟฉาย';
+    }
     function startCam() {
-      document.getElementById('err').textContent = '';
-      if (typeof Html5Qrcode === 'undefined') {
-        document.getElementById('err').textContent = 'โหลดไลบรารีสแกนไม่ได้ — เช็คอินเทอร์เน็ตแล้วรีเฟรช';
-        return;
-      }
-      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
-        document.getElementById('err').textContent = '❌ เบราว์เซอร์นี้เข้ากล้องไม่ได้ — ถ้าเปิดจากในแอป Line/Facebook ให้กดเมนู (⋯) แล้วเลือก "เปิดใน Safari/Chrome"';
-        return;
-      }
-      scanner = new Html5Qrcode('reader', {
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.ITF,
-          Html5QrcodeSupportedFormats.QR_CODE
-        ],
-        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-        verbose: false
-      });
-      var qrbox = function (vw, vh) { return { width: Math.min(vw * 0.9, 350), height: 150 }; };
+      if (starting || running) return;
+      $('err').textContent = '';
+      if (typeof Html5Qrcode === 'undefined') { $('err').textContent = 'โหลดตัวอ่านบาร์โค้ดไม่ได้ เช็คอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่ ระหว่างนี้กด "พิมพ์เลขเอง" ได้'; return; }
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { $('err').textContent = 'เบราว์เซอร์นี้เข้ากล้องไม่ได้ ถ้าเปิดจากในแอป LINE หรือ Facebook ให้กดเมนู (⋯) แล้วเลือก "เปิดใน Safari/Chrome"'; return; }
+      starting = true; camButtons();
+      var F = Html5QrcodeSupportedFormats;
+      scanner = new Html5Qrcode('reader', { formatsToSupport: [F.CODE_128, F.CODE_39, F.EAN_13, F.ITF, F.QR_CODE], experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
+      var qrbox = function (vw) { return { width: Math.min(vw * 0.9, 350), height: 150 }; };
       // hi-res + โฟกัสต่อเนื่อง ใส่ผ่าน videoConstraints (ช่องที่ html5-qrcode ส่งตรงเข้า getUserMedia) — จำเป็นบน iOS ที่ต้องพึ่ง JS decoder
-      startWith_({ fps: 10, qrbox: qrbox, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] } }, true);
+      startWith({ fps: 10, qrbox: qrbox, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] } }, true);
     }
-
-    // เปิดกล้องด้วย scanConfig ที่กำหนด · allowRetry = ถ้าล้มเหลว ให้ถอยไปเปิดแบบพื้นฐาน (ตัด hi-res) อัตโนมัติ
-    function startWith_(scanConfig, allowRetry) {
-      var p;
-      try {
-        p = scanner.start(
-          { facingMode: 'environment' }, scanConfig,
-          function (text) { addScan(text, 'CAMERA'); },
-          function () {}
-        );
-      } catch (e) { camFail_(e, allowRetry, scanConfig); return; }
+    // allowRetry = ถ้าล้มเหลว ให้ถอยไปเปิดแบบพื้นฐาน (ตัด hi-res) อัตโนมัติ
+    function startWith(cfg, allowRetry) {
+      var fail = function (err) { if (allowRetry) startWith({ fps: cfg.fps, qrbox: cfg.qrbox }, false); else camFail(err); }, p;
+      try { p = scanner.start({ facingMode: 'environment' }, cfg, function (text) { if (route.tab === 'scan') addScan(text, 'CAMERA'); }, function () {}); } catch (e) { return fail(e); }
       p.then(function () {
-        running = true;
-        var b = document.getElementById('btnStart');
-        b.textContent = '⏹ หยุดสแกน'; b.className = 'stop';
-        try {
-          var caps = scanner.getRunningTrackCapabilities();
-          if (caps && caps.torch) document.getElementById('btnTorch').style.display = 'inline-block';
-        } catch (e) {}
-        // โชว์ความละเอียดกล้องจริงที่ได้ — ไว้เช็คว่า iOS ให้ hi-res ตามที่ขอไหม (ยิ่งสูงยิ่งอ่าน barcode ติดง่าย)
-        setTimeout(function () {
-          try {
-            var v = document.querySelector('#reader video');
-            if (v && v.videoWidth) document.getElementById('camInfo').textContent = 'กล้อง: ' + v.videoWidth + '×' + v.videoHeight + ' — ถือนิ่งๆ ระยะ ~15–20 ซม.';
-          } catch (e) {}
-        }, 900);
-      }).catch(function (err) { camFail_(err, allowRetry, scanConfig); });
+        starting = false; running = true; camButtons();
+        try { var caps = scanner.getRunningTrackCapabilities(); $('btnTorch').disabled = !(caps && caps.torch); } catch (e) { console.warn('อ่านความสามารถกล้องไม่ได้', e); }
+        holdCam(route.tab !== 'scan');
+      }).catch(fail);
     }
-
-    // เปิดกล้องไม่สำเร็จ — retry แบบพื้นฐานก่อน (เผื่อ hi-res เป็นตัวปัญหา) · ไม่งั้นโชว์สาเหตุที่ชัดเจน
-    function camFail_(err, allowRetry, scanConfig) {
-      if (allowRetry) { startWith_({ fps: scanConfig.fps, qrbox: scanConfig.qrbox }, false); return; }
-      var name = (err && err.name) ? err.name : '';
-      var msg;
-      if (name === 'NotAllowedError' || name === 'SecurityError')
-        msg = '❌ ยังไม่ได้อนุญาตกล้อง — แตะไอคอน 🔒 หรือ "AA" ข้างช่อง URL → กล้อง → อนุญาต แล้วรีเฟรช · ถ้าเปิดจากในแอป Line/Facebook ให้เลือก "เปิดใน Safari/Chrome" ก่อน';
-      else if (name === 'NotReadableError' || name === 'TrackStartError')
-        msg = '❌ กล้องถูกแอปอื่นใช้อยู่ — ปิดแอปกล้อง/วิดีโอคอลอื่น แล้วลองใหม่';
-      else if (name === 'NotFoundError' || name === 'OverconstrainedError')
-        msg = '❌ ไม่พบกล้องหลังของเครื่อง (' + name + ')';
-      else
-        msg = '❌ เปิดกล้องไม่สำเร็จ: ' + (name ? name + ': ' : '') + ((err && err.message) ? err.message : err);
-      document.getElementById('err').textContent = msg;
+    function camFail(err) {
+      starting = false; running = false; camButtons(); console.warn('เปิดกล้องไม่สำเร็จ', err);
+      var name = (err && err.name) || (String(err).match(/\w+Error/) || [''])[0];
+      $('err').textContent =
+        name === 'NotAllowedError' || name === 'SecurityError' ? 'ยังไม่ได้อนุญาตกล้อง แตะรูปแม่กุญแจหรือ "AA" ข้างช่องที่อยู่เว็บ เลือก กล้อง > อนุญาต แล้วเปิดหน้านี้ใหม่ · ถ้าเปิดจากในแอป LINE หรือ Facebook ให้เลือก "เปิดใน Safari/Chrome" ก่อน'
+        : name === 'NotReadableError' || name === 'TrackStartError' ? 'กล้องถูกแอปอื่นใช้อยู่ ปิดแอปกล้องหรือวิดีโอคอลก่อน แล้วลองใหม่'
+        : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'ไม่พบกล้องหลังของเครื่องนี้ กด "พิมพ์เลขเอง" แทนได้'
+        : 'เปิดกล้องไม่สำเร็จ ลองกดเริ่มสแกนอีกครั้ง ถ้ายังไม่ได้ให้กด "พิมพ์เลขเอง"';
     }
-
     function stopCam() {
-      if (scanner && running) {
-        scanner.stop().then(function () {
-          running = false;
-          var b = document.getElementById('btnStart');
-          b.textContent = '▶ เริ่มสแกน'; b.className = '';
-          document.getElementById('btnTorch').style.display = 'none';
-          document.getElementById('camInfo').textContent = '';
-        }).catch(function () {});
-      }
-    }
-
-    document.getElementById('btnStart').addEventListener('click', function () { running ? stopCam() : startCam(); });
-    document.getElementById('btnTorch').addEventListener('click', function () {
       if (!scanner || !running) return;
-      torchOn = !torchOn;
-      scanner.applyVideoConstraints({ advanced: [{ torch: torchOn }] }).catch(function () {});
-    });
-
-    // ================== MANUAL ENTRY ==================
-    document.getElementById('btnManual').addEventListener('click', function () {
-      var w = document.getElementById('manualWrap');
-      w.style.display = w.style.display === 'block' ? 'none' : 'block';
-      if (w.style.display === 'block') document.getElementById('inpManual').focus();
-    });
-    function manualSubmit() {
-      var v = document.getElementById('inpManual').value;
-      if (!v.trim()) return;
-      addScan(v, 'MANUAL');
-      document.getElementById('inpManual').value = '';
+      scanner.stop().catch(function (e) { console.warn('หยุดกล้องไม่สำเร็จ', e); }).then(function () { running = false; camButtons(); });
     }
-    document.getElementById('btnManualOk').addEventListener('click', manualSubmit);
-    document.getElementById('inpManual').addEventListener('keydown', function (e) { if (e.key === 'Enter') manualSubmit(); });
+    // ไปเมนูอื่น = พักกล้องไว้ กลับมายิงต่อได้เลยไม่ต้องเปิดใหม่ (2 = กำลังอ่าน · 3 = พักอยู่)
+    function holdCam(hold) {
+      if (!scanner || !running) return;
+      try { var s = scanner.getState(); if (hold && s === 2) scanner.pause(true); if (!hold && s === 3) scanner.resume(); }
+      catch (e) { console.warn('พัก/เปิดกล้องต่อไม่ได้', e); if (!hold) stopCam(); }
+    }
+    $('btnStart').addEventListener('click', startCam);
+    $('btnStop').addEventListener('click', stopCam);
+    $('btnTorch').addEventListener('click', function () {
+      if (!running) return;
+      var want = !torchOn;
+      scanner.applyVideoConstraints({ advanced: [{ torch: want }] }).then(function () { torchOn = want; camButtons(); }).catch(function (e) { console.warn(e); flashErr('เปิดไฟฉายไม่ได้ในเครื่องนี้'); });
+    });
 
-    // เตือนล่วงหน้าถ้าเปิดจากในแอปแชท (Line/FB/IG/Messenger) — browser ในแอปพวกนี้มักบล็อกกล้อง โดยเฉพาะ iOS
-    var inAppBrowser = /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|Messenger|MicroMessenger/i.test(navigator.userAgent || '');
-    (function () {
-      if (!inAppBrowser) return;
-      var w = document.getElementById('browserWarn');
-      w.textContent = '⚠️ คุณเปิดจากในแอปแชท กล้องอาจเปิดไม่ได้ — กดเมนู (⋯) มุมขวาบน แล้วเลือก "เปิดในเบราว์เซอร์" (Safari/Chrome)';
-      w.style.display = 'block';
-    })();
+    // ================== พิมพ์เลขเอง ==================
+    $('btnManual').addEventListener('click', function () {
+      var w = $('manualWrap'); w.hidden = !w.hidden; $('btnManual').setAttribute('aria-expanded', !w.hidden);
+      if (!w.hidden) $('inpManual').focus();
+    });
+    function manualSubmit() { var i = $('inpManual'); if (!i.value.trim()) return; addScan(i.value, 'MANUAL'); i.value = ''; }
+    $('btnManualOk').addEventListener('click', manualSubmit);
+    $('inpManual').addEventListener('keydown', function (e) { if (e.key === 'Enter') manualSubmit(); });
 
-    // ================== DIAGNOSTICS ==================
-    (function () {
+    // ================== เพิ่มเติม ==================
+    $('moreUser').addEventListener('click', function () { stopCam(); identity = null; localStorage.removeItem('rs_identity'); showLogin(); });
+    $('moreSend').addEventListener('click', function () { if (!outbox.length) return; skipTicks = 0; $('moreSendNote').textContent = 'กำลังส่ง…'; flush(); });
+    var inApp = /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|Messenger|MicroMessenger/i.test(navigator.userAgent || '');
+    if (inApp) $('browserWarn').textContent = 'เปิดจากในแอปแชท กล้องอาจเปิดไม่ได้ กดเมนู (⋯) มุมขวาบน แล้วเลือก "เปิดในเบราว์เซอร์"';
+    $('moreDiag').addEventListener('click', function () {
+      var w = $('diagWrap'), v = document.querySelector('#reader video'); w.hidden = !w.hidden; $('moreDiag').setAttribute('aria-expanded', !w.hidden);
       var rows = {
-        'HTTPS': location.protocol === 'https:' ? '✅' : '❌ ' + location.protocol,
-        'iframe': (function () { try { return window.self !== window.top ? 'ใช่' : 'ไม่ (ดี)'; } catch (e) { return 'ใช่'; } })(),
-        'mediaDevices': (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? '✅' : '❌',
-        'BarcodeDetector': ('BarcodeDetector' in window) ? '✅' : '⚠️ fallback',
-        'html5-qrcode': (typeof Html5Qrcode !== 'undefined') ? '✅' : '❌ CDN blocked',
-        'in-app browser': inAppBrowser ? '⚠️ ใช่ (ควรเปิดใน Safari/Chrome)' : 'ไม่ (ดี)',
-        'UA': navigator.userAgent
+        'หน้าเว็บปลอดภัย': location.protocol === 'https:' ? 'ใช่' : 'ไม่ (' + location.protocol + ')',
+        'เข้ากล้องได้': navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? 'ได้' : 'ไม่ได้',
+        'ตัวอ่านบาร์โค้ด': typeof Html5Qrcode === 'undefined' ? 'โหลดไม่ได้' : 'BarcodeDetector' in window ? 'พร้อม (ของเครื่อง)' : 'พร้อม (สำรอง)',
+        'ความละเอียดกล้อง': v && v.videoWidth ? v.videoWidth + ' × ' + v.videoHeight : 'ยังไม่เปิดกล้อง',
+        'เปิดในแอปแชท': inApp ? 'ใช่ ควรเปิดใน Safari/Chrome' : 'ไม่',
+        'เครื่อง': navigator.userAgent
       };
-      var html = '';
-      for (var k in rows) html += '<tr><td style="color:#aaa;padding:2px 6px 2px 0;white-space:nowrap">' + k + '</td><td style="word-break:break-all">' + rows[k] + '</td></tr>';
-      document.getElementById('diag').innerHTML = html;
-    })();
+      fill($('diag'), Object.keys(rows).map(function (k) { return el('tr', '', null, [el('td', '', k), el('td', '', rows[k])]); }));
+    });
 
     // ================== INIT ==================
     (function () {
       outbox = lsGet('rs_outbox', []);
-      renderPending();
+      var f = lsGet('rs_feed', null); if (f && f.day === localDay()) feed = f.list;
+      camButtons();
       identity = lsGet('rs_identity', null);
-      if (identity && identity.name) showScan(); else showLogin();
+      if (identity && identity.name) showApp(); else showLogin();
     })();
   </script>
 </body>
