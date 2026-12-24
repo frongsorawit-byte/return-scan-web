@@ -22,6 +22,8 @@
     ul#log { list-style: none; font-size: 15px; }
     ul#log li { padding: 8px 0; border-bottom: 1px solid #333; word-break: break-all; }
     ul#log li .st { display: block; font-size: 13px; margin-top: 2px; }
+    ul#log li .prod { display: none; font-size: 17px; font-weight: bold; color: #fff; margin-top: 4px; word-break: normal; }
+    ul#log li .why { display: none; font-size: 13px; color: #90caf9; margin-top: 2px; word-break: normal; }
     .st-pending { color: #999; } .st-ok { color: #4caf50; } .st-warn { color: #ffb300; } .st-dup { color: #ff7043; } .st-err { color: #ef5350; }
     #err, #loginErr { color: #ef5350; font-size: 14px; white-space: pre-wrap; word-break: break-all; margin-bottom: 8px; }
     .muted { color: #777; font-size: 12px; margin-top: 6px; }
@@ -48,6 +50,8 @@
     #shopeeModal .brand { font-size: 40px; font-weight: 900; letter-spacing: -1px; margin-bottom: 16px; }
     #shopeeModal h2 { font-size: 24px; margin-bottom: 12px; }
     #shopeeModal .tr { font-size: 22px; font-weight: bold; word-break: break-all; margin-bottom: 16px; }
+    #shopeeModal .prod { font-size: 20px; font-weight: bold; white-space: pre-line; margin-bottom: 16px; }
+    #watchModal .prod { font-size: 18px; font-weight: bold; white-space: pre-line; margin-bottom: 12px; }
     #shopeeModal .act { font-size: 20px; font-weight: bold; background: #fff; color: #ee4d2d; border-radius: 10px; padding: 14px; margin-bottom: 20px; }
     #shopeeModal button { background: #fff; color: #ee4d2d; max-width: 300px; }
   </style>
@@ -87,7 +91,8 @@
       <div id="camInfo" class="muted"></div>
     </div>
     <div class="card">
-      <div class="stat">วันนี้สแกนแล้ว <b id="todayCount">0</b> ชิ้น</div>
+      <div class="stat">วันนี้สแกนแล้ว <b id="todayCount">0</b> ชิ้น<span id="shopeeStat" style="display:none"> · 🛍️ Shopee <b id="shopeeCount">0</b> ชิ้น</span></div>
+      <div class="muted">ตอนแกะซอง: ยิงบาร์โค้ดซ้ำอีกครั้ง จะขึ้นว่าข้างในควรเป็นสินค้าอะไร</div>
     </div>
     <div class="card">
       <div style="font-size:13px;color:#aaa;margin-bottom:4px">รายการล่าสุด</div>
@@ -106,6 +111,7 @@
     <div class="tr" id="wmTracking"></div>
     <div class="who" id="wmBuyer"></div>
     <div class="why" id="wmReason"></div>
+    <div class="prod" id="wmProduct"></div>
     <div class="act">📹 แยกพัสดุนี้ออก<br>อัดวิดีโอตอนแกะทุกขั้นตอน</div>
     <button id="wmOk">รับทราบ — แยกพัสดุแล้ว</button>
   </div>
@@ -116,6 +122,7 @@
     <div class="brand">Shopee</div>
     <h2>พัสดุนี้เป็นของ Shopee!</h2>
     <div class="tr" id="smTracking"></div>
+    <div class="prod" id="smProduct"></div>
     <div class="act">📦 แยกออกไป<br>ให้ฝั่ง Shopee จัดการเอง</div>
     <button id="smOk">รับทราบ — แยกแล้ว</button>
   </div>
@@ -143,6 +150,7 @@
 
     function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
     function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function shopeeKey() { return 'rs_shopee_' + new Date().toISOString().slice(0, 10); }
     function todayKey() { return 'rs_count_' + new Date().toISOString().slice(0, 10); }
 
     // ================== API ==================
@@ -207,8 +215,47 @@
       document.getElementById('whoName').textContent = identity.name;
       stationPlatform = /shopee/i.test(identity.name) ? 'SHOPEE' : 'TIKTOK';
       document.getElementById('todayCount').textContent = lsGet(todayKey(), 0);
+      renderShopeeCount();
       renderPending();
       syncWatchlist();
+    }
+
+    // เลขพัสดุรูปมาตรฐาน — คู่แฝดของ normalizeTracking_ ใน return-scan-app/src/Util.gs (แก้ที่หนึ่งต้องแก้อีกที่)
+    // KEX: บาร์โค้ด = TIK+12 หลัก (บางใบมี NO####) แต่ TikTok เก็บ TIK+10 หลัก — ไม่ตัดท้าย = จับคู่ไม่ได้ ไซเรนไม่ดัง
+    function normalizeTracking(t) {
+      var s = String(t || '').toUpperCase().replace(/\s+/g, '');
+      var kex = s.match(/^(TIK\d{10})\d{2}(?:NO\d+)?$/);
+      return kex ? kex[1] : s;
+    }
+
+    // ================== PRODUCT TEXT (สินค้าที่ "ควร" อยู่ในซอง — จากที่ลูกค้าแจ้งคืน) ==================
+    var REASON_TH = {
+      'Ordered wrong size': 'สั่งผิดไซส์', 'Change of mind': 'เปลี่ยนใจ', "Product doesn't match description": 'ไม่ตรงปก',
+      'Wrong product sent': 'ส่งสินค้าผิด', 'Poor quality': 'คุณภาพไม่ดี', 'Package or product is damaged': 'ของเสียหาย',
+      "Product is defective or doesn't work": 'สินค้ามีตำหนิ'
+    };
+    function productLines(items) {
+      return (items || []).map(function (it) {
+        return [it.model || it.sku, it.variant].filter(Boolean).join(' · ') + ' × ' + (it.qty || 1);
+      });
+    }
+    function reasonText(reason) {
+      return String(reason || '').split(', ').filter(Boolean).map(function (x) { return REASON_TH[x] || x; }).join(', ');
+    }
+    // textContent เท่านั้น — ชื่อสินค้ามาจากข้อมูลภายนอก ห้ามใส่เป็น HTML
+    function setProduct(scanId, r) {
+      var li = document.getElementById('li-' + scanId);
+      if (!li || !r.items || !r.items.length) return;
+      var prod = li.querySelector('.prod'), why = li.querySelector('.why');
+      prod.innerHTML = '';
+      productLines(r.items).forEach(function (line) { var d = document.createElement('div'); d.textContent = line; prod.appendChild(d); });
+      prod.style.display = 'block';
+      if (r.reason) { why.textContent = 'เหตุผลที่คืน: ' + reasonText(r.reason); why.style.display = 'block'; }
+    }
+    function renderShopeeCount() {
+      var n = lsGet(shopeeKey(), 0);
+      document.getElementById('shopeeCount').textContent = n;
+      document.getElementById('shopeeStat').style.display = n ? 'inline' : 'none';
     }
 
     // ================== PLATFORM DETECTION (จากแพทเทิร์นเลขแทร็ก) ==================
@@ -267,8 +314,8 @@
     }
 
     var watchQueue = [];
-    function showWatchAlert(tracking, buyer, reason) {
-      watchQueue.push({ tracking: tracking, buyer: buyer, reason: reason });
+    function showWatchAlert(tracking, buyer, reason, scanId, product) {
+      watchQueue.push({ tracking: tracking, buyer: buyer, reason: reason, scanId: scanId, product: product || '' });
       renderWatchModal();
     }
     function renderWatchModal() {
@@ -277,8 +324,19 @@
       document.getElementById('wmTracking').textContent = w.tracking;
       document.getElementById('wmBuyer').textContent = w.buyer ? ('ลูกค้า: ' + w.buyer) : '';
       document.getElementById('wmReason').textContent = w.reason ? 'เหตุผล: ' + w.reason : '';
+      document.getElementById('wmProduct').textContent = w.product;
       document.getElementById('watchModal').style.display = 'flex';
       alarmBeep();
+    }
+    // จอเตือนขึ้นทันทีตอนยิง ส่วนชื่อสินค้าตามมาจาก server ทีหลัง → เติมลงจอที่เปิดอยู่โดยไม่ส่งเสียงซ้ำ
+    function fillAlertProduct(scanId, text) {
+      [[watchQueue, 'wmProduct'], [shopeeQueue, 'smProduct']].forEach(function (p) {
+        p[0].forEach(function (a, i) {
+          if (a.scanId !== scanId) return;
+          a.product = text;
+          if (i === 0) document.getElementById(p[1]).textContent = text;
+        });
+      });
     }
     document.getElementById('wmOk').addEventListener('click', function () {
       watchQueue.shift();
@@ -302,13 +360,14 @@
     }
 
     var shopeeQueue = [];
-    function showShopeeAlert(tracking) {
-      shopeeQueue.push({ tracking: tracking });
+    function showShopeeAlert(tracking, scanId, product) {
+      shopeeQueue.push({ tracking: tracking, scanId: scanId, product: product || '' });
       renderShopeeModal();
     }
     function renderShopeeModal() {
       if (!shopeeQueue.length) { document.getElementById('shopeeModal').style.display = 'none'; return; }
       document.getElementById('smTracking').textContent = shopeeQueue[0].tracking;
+      document.getElementById('smProduct').textContent = shopeeQueue[0].product;
       document.getElementById('shopeeModal').style.display = 'flex';
       shopeeBeep();
     }
@@ -326,7 +385,7 @@
 
     // เพิ่มสแกนใหม่ (จากกล้องหรือพิมพ์เอง)
     function addScan(text, source) {
-      var tr = String(text || '').toUpperCase().replace(/\s+/g, '');
+      var tr = normalizeTracking(text);
       if (!/^[A-Z0-9-]{8,}$/.test(tr)) {
         document.getElementById('err').textContent = 'เลขไม่ถูกรูปแบบ: ' + tr;
         setTimeout(function () { document.getElementById('err').textContent = ''; }, 2500);
@@ -366,17 +425,18 @@
           : '<span class="st st-pending">⏳ กำลังส่ง…</span>');
       var li = document.createElement('li');
       li.id = 'li-' + item.scanId;
-      li.innerHTML = '<b>' + tr + '</b> <span style="color:#666;font-size:12px">' + fmtTime(new Date()) + '</span>' + statusHtml;
+      li.innerHTML = '<b>' + tr + '</b> <span style="color:#666;font-size:12px">' + fmtTime(new Date()) + '</span>' + statusHtml +
+        '<div class="prod"></div><div class="why"></div>';
       var log = document.getElementById('log');
       log.insertBefore(li, log.firstChild);
       while (log.children.length > HISTORY_MAX) log.removeChild(log.lastChild);
 
       if (isWatched) {
         locallyAlerted[item.scanId] = true;
-        showWatchAlert(tr, '', watchMap[tr]);
+        showWatchAlert(tr, '', watchMap[tr], item.scanId);
       } else if (isShopeeMisrouted) {
         shopeeScans[item.scanId] = true;
-        showShopeeAlert(tr);
+        showShopeeAlert(tr, item.scanId);
       }
     }
 
@@ -412,26 +472,41 @@
           var doneIds = {};
           (res.results || []).forEach(function (r) {
             doneIds[r.scanId] = true;
+            var product = productLines(r.items).join('\n');
+            setProduct(r.scanId, r);
+            if (product) fillAlertProduct(r.scanId, product);
+            var isShopee = shopeeScans[r.scanId] || r.matchPlatform === 'SHOPEE';
+            if (isShopee && r.status !== 'DUPLICATE' && r.status !== 'ACKED') { lsSet(shopeeKey(), lsGet(shopeeKey(), 0) + 1); renderShopeeCount(); }
             if (r.watch) {
               var trOfScan = '';
               var liEl = document.getElementById('li-' + r.scanId);
               if (liEl) { var b = liEl.querySelector('b'); if (b) trOfScan = b.textContent; }
               setStatus(r.scanId, 'st-watch', '🚨 WATCHLIST — แยกไว้ อัดวิดีโอตอนแกะ');
               // ถ้าเครื่องนี้เตือนไปแล้วตอนสแกน (เช็คจาก watchMap ในเครื่อง) ไม่ต้องเตือนซ้ำ — เตือนเฉพาะกรณี server รู้ก่อน (เพิ่งเพิ่ม watchlist ในช่วงที่ยังไม่ sync)
-              if (!locallyAlerted[r.scanId]) showWatchAlert(trOfScan, r.buyer || '', r.watchReason || '');
+              if (!locallyAlerted[r.scanId]) showWatchAlert(trOfScan, r.buyer || '', r.watchReason || '', r.scanId, product);
               delete locallyAlerted[r.scanId];
               delete shopeeScans[r.scanId];
               return;
             }
             delete locallyAlerted[r.scanId];
-            // ของ Shopee ที่เตือนส้มไปแล้วในเครื่อง — คงสถานะส้มไว้ อย่าให้ NOT_EXPECTED จาก server มาทับ
-            if (shopeeScans[r.scanId]) { delete shopeeScans[r.scanId]; return; }
+            // ของ Shopee ที่ยิงจากจุดอื่น — สถานะส้มเสมอ (ต้องแยกกอง) แล้วบอกต่อว่ารู้สินค้าหรือยัง
+            if (isShopee && stationPlatform !== 'SHOPEE') {
+              // เครื่องเดาไม่ออกว่าเป็น Shopee (เลขแปลก) แต่ server รู้ → เด้งจอส้มตอนนี้
+              if (!shopeeScans[r.scanId]) {
+                var liS = document.getElementById('li-' + r.scanId);
+                showShopeeAlert(liS ? liS.querySelector('b').textContent : '', r.scanId, product);
+              }
+              delete shopeeScans[r.scanId];
+              setStatus(r.scanId, 'st-shopee', '🛍️ ของ Shopee — แยกให้ฝั่ง Shopee' +
+                (r.status === 'DUPLICATE' ? ' (เคยสแกนแล้ว)' : (r.status === 'NOT_EXPECTED' ? ' (ยังไม่รู้สินค้า)' : '')));
+              return;
+            }
             if (r.status === 'MATCHED') setStatus(r.scanId, 'st-ok', '✅ อยู่ในรายการ ' + pf);
             else if (r.status === 'NOT_EXPECTED') {
               if (res.expectedCount > 0) setStatus(r.scanId, 'st-warn', '⚠️ ไม่พบในรายการ ' + pf);
               else setStatus(r.scanId, 'st-ok', '✅ บันทึกแล้ว (ยังไม่มีข้อมูล ' + pf + ' ให้เทียบ)');
             }
-            else if (r.status === 'DUPLICATE') setStatus(r.scanId, 'st-dup', '🔁 สแกนซ้ำ (เคยบันทึกแล้ว)');
+            else if (r.status === 'DUPLICATE') setStatus(r.scanId, 'st-dup', product ? '🔁 เคยสแกนแล้ว — ข้างในควรเป็น:' : '🔁 สแกนซ้ำ (เคยบันทึกแล้ว)');
             else if (r.status === 'ACKED') setStatus(r.scanId, 'st-ok', '✅ บันทึกแล้ว');
             else setStatus(r.scanId, 'st-err', '❌ เลขไม่ถูกต้อง ไม่ได้บันทึก');
           });
